@@ -9,7 +9,7 @@ nav: guide
 
 # 低延迟交易系统完全指南
 
-*一个页面，从入门到专家。更新于 2026 年 12 月。文中每项技术都链回[资源合集](/zh/)中的参考资料，供你深入研读。*
+*一页讲完低延迟交易系统，从入门到进阶。更新于 2026 年 12 月。文中的技术点都链接到[资源合集](/zh/)里的参考资料。*
 
 ## 目录
 {:.no_toc}
@@ -19,13 +19,13 @@ nav: guide
 
 ---
 
-## 1. "低延迟"是什么意思（从这里开始） {#what-low-latency-means}
+## 1. 什么是"低延迟" {#what-low-latency-means}
 
-**延迟（latency）** 是因与果之间的时间间隔：交易所上价格发生变化（*tick*），你的系统作为响应发出一笔订单（*trade*）。这段间隔叫做 **tick-to-trade 延迟**，它是整个领域的头号指标（[Databento 的定义](https://databento.com/microstructure/tick-to-trade)是目前最好的现代版本）。
+交易所的价格变了（*tick*），你的系统据此发出一笔订单（*trade*），两者之间的时间就是 **tick-to-trade 延迟**。这是本领域最常用的指标，详细定义可以看 [Databento 的说明](https://databento.com/microstructure/tick-to-trade)。
 
-为什么它重要？在电子化市场里，机会按到达顺序被认领。如果两家公司看到同一个错误定价，快的那家成交，慢的那家错失机会——或者更糟，基于过时信息成交。因此交易中的"低延迟"并不是"平均起来快"，而是**在尾部依然又快又可预测**。一个平均 1 µs 响应、但偶尔要花 1 ms 的系统是坏掉的：慢响应恰恰集中在市场剧烈波动、延迟最要命的时刻。这就是为什么这门学科对**抖动（jitter）**（方差）的执念不亚于速度本身，也是为什么所有严肃的测量都以百分位数（p99、p99.9、max）报告，从不用平均值。
+电子化市场按先来后到成交。两家公司同时发现一个错误定价，快的那家成交，慢的那家落空，甚至按过时的价格成交。所以交易系统只看平均速度是不够的，**最慢的那部分响应也要快、要稳定**。假设一个系统平均 1 µs 响应，偶尔要 1 ms，它基本没法用，因为慢响应往往出现在行情剧烈波动的时候。因此业内除了速度，也很看重**抖动（jitter）**，测量结果一般报百分位数（p99、p99.9、最大值），不报平均值。
 
-**数量级的直觉** ——在学任何东西之前，先把这些数量级刻进脑子里：
+先熟悉一下各种操作的数量级：
 
 | 时间 | 这段时间里会发生什么 |
 |---|---|
@@ -36,15 +36,15 @@ nav: guide
 | ~100 ns | 一次 DRAM 访问；跨 CPU chiplet 的核间消息 |
 | ~500 ns–2 µs | 一条完整的内核旁路软件 tick-to-trade 路径 |
 | ~10–50 µs | 一次调优良好的内核网络往返；一次糟糕的 TLB shootdown |
-| ~1 ms | 一次没能在设计上消除的垃圾回收停顿；约 150 km 的光纤 |
+| ~1 ms | 一次垃圾回收停顿；光在光纤中走约 200 km |
 
-从这张表能得出两个推论。第一，**物理定律是硬预算**：在纳秒尺度上，线缆长度都有影响，这就是为什么各家公司花钱租用距离交易所撮合引擎仅几米的托管（co-location）机架，也是芝加哥与纽约之间存在微波链路的原因（微波比光在玻璃中的传播速度更快）。第二，**每一层都算数**：应用调得再完美，只要操作系统打断它、网卡缓冲它、或者交换机把它排进队列，就前功尽弃。低延迟是一个*全栈*属性。
+从表里能看出两件事。一是**距离很贵**：到了纳秒级，线缆长度也要计较。所以交易公司会花钱租交易所机房里的机架（co-location），芝加哥和纽约之间也会架设微波链路，因为微波在空气中比光在光纤里快。二是**每一层都会拖后腿**：程序写得再好，操作系统打断一下、网卡缓冲一下、交换机排一下队，前面省下的时间就没了。
 
-> **入门阅读路径：** [Tick-to-trade 延迟](/zh/summaries/networking/#tick-to-trade) → [内核旁路（Cloudflare）](/zh/summaries/networking/#cf-kernel-bypass) → [Matt Godbolt 讲 CPU 工作原理](/zh/summaries/software/#godbolt-cpu) → [Timur Doumler：What is Low Latency C++?](/zh/summaries/software/#doumler)
+> **入门可以按这个顺序读：** [Tick-to-trade 延迟](/zh/summaries/networking/#tick-to-trade) → [内核旁路（Cloudflare）](/zh/summaries/networking/#cf-kernel-bypass) → [Matt Godbolt 讲 CPU 工作原理](/zh/summaries/software/#godbolt-cpu) → [Timur Doumler：What is Low Latency C++?](/zh/summaries/software/#doumler)
 
-## 2. 交易系统的解剖图：纳秒都花在了哪里 {#anatomy}
+## 2. 交易系统的组成和各段耗时 {#anatomy}
 
-一个最简的电子交易系统长这样：
+最简单的电子交易系统如下：
 
 ```
 Exchange ──market data (UDP multicast)──▶ [switch] ─▶ [NIC] ─▶ feed handler
@@ -54,150 +54,150 @@ Exchange ──market data (UDP multicast)──▶ [switch] ─▶ [NIC] ─▶
 Exchange ◀──order entry (TCP)─────────── [switch] ◀─ [NIC] ◀─ execution gateway
 ```
 
-tick-to-trade 预算大致按以下顺序被消耗：
+一次 tick-to-trade 的时间大致花在这几步：
 
-1. **线缆 → 网卡（网络）**：光纤/铜缆中的传播、交换机转发、网卡 PHY/MAC。layer-1 交换机能把这段压到约 4 ns；注意在 25GbE 上，仅前向纠错（FEC）一项就增加约 100 ns，所以追求极致低延迟的公司在短链路上会关闭 FEC。
-2. **网卡 → 应用（主机入向）**：DMA 之后，要么走内核网络栈（微秒级），要么走内核旁路（kernel bypass）栈直接从用户态读取（数百纳秒级）。
-3. **解码与建簿**：解析交易所协议（如 MoldUDP64 上的 ITCH）并更新订单簿（order book）——纯粹的 CPU/缓存工作。
-4. **决策**：策略逻辑本身。在有竞争力的系统里这一步是纳秒级——预先算好的决策、查表——而不是"跑一个模型"。
-5. **订单发出（主机出向 + 网络）**：序列化订单（如 SoupBinTCP 上的 OUCH），经过网卡（CTPIO 之类的直通发送特性有帮助），再穿回交换机。
+1. **线缆 → 网卡**：信号在光纤或铜缆里传播，经过交换机和网卡的 PHY/MAC。layer-1 交换机约 4 ns。25GbE 上单是前向纠错（FEC）就要加约 100 ns，所以有些公司在短链路上会关掉 FEC。
+2. **网卡 → 应用**：数据经 DMA 进内存后，走内核网络栈要几微秒，用内核旁路（kernel bypass）直接从用户态读只要几百纳秒。
+3. **解码、更新订单簿**：解析交易所协议（如 MoldUDP64 上的 ITCH），更新订单簿。这一步只看 CPU 和缓存。
+4. **决策**：执行策略逻辑。追求速度的系统会提前算好结果，到时只查表，几纳秒就完成，不会临时去跑模型。
+5. **发单**：把订单编码（如 SoupBinTCP 上的 OUCH），经网卡和交换机发出去。网卡的直通发送功能（如 CTPIO）能省一些时间。
 
-后面的每一节各攻克这份预算中的一层。专家级的洞见在于**各层是相互作用的**：例如，网卡放在错误的 NUMA 节点会毒害第 2–5 步；一个没驯服的内核定时器 tick 会给第 3–4 步注入抖动，代码写得再好也没用。
+后面几节分别讲怎么优化这些环节。它们会互相影响：网卡接错了 NUMA 节点，第 2–5 步都会变慢；定时器 tick 没处理好，第 3–4 步就会抖动，代码写得再好也没用。
 
-**三个技术层级**（2026 年数据）：
+**三类技术方案**（2026 年数据）：
 
-| 层级 | Tick-to-trade | 成本与灵活性 |
+| 方案 | Tick-to-trade | 成本与灵活性 |
 |---|---|---|
-| 调优后的软件（内核旁路，C++/Rust） | ~1–2 µs | 最便宜、最灵活；所有人的起点 |
-| FPGA（CPU+FPGA 混合） | ~50–500 ns；纪录 13.9 ns | 需要硬件团队；主流竞争层级 |
-| ASIC / eFPGA | ~10–50 ns，确定性 | 仅限顶级公司；僵化且资本密集 |
+| 调优后的软件（内核旁路，C++/Rust） | ~1–2 µs | 最便宜，最灵活，一般从这里起步 |
+| FPGA（CPU+FPGA 混合） | ~50–500 ns；纪录 13.9 ns | 需要硬件团队，拼速度的公司大多用它 |
+| ASIC / eFPGA | ~10–50 ns，延迟稳定 | 投入大，难修改，只有头部公司在用 |
 
-这些层级背后的实测结果——审计过的服务器、交易所与交易公司——见[真实案例](/zh/examples/)。
+服务器、交易所和交易公司的实测数据见[真实案例](/zh/examples/)。
 
-## 3. 第 1 级 — 先测量（没有商量余地的纪律） {#measure-first}
+## 3. 先测量 {#measure-first}
 
-所有专家级资料在操作顺序上达成一致：**测不了的东西就调不了**。在改动任何一个 BIOS 开关之前：
+改任何 BIOS 选项之前，先把测量做起来，否则无从判断改动有没有用。
 
-- **给代码做基准测试**：用 [Google Benchmark](/zh/summaries/software/#google-benchmark) 加上时钟周期级精确计时（[rdtsc 方法论](/zh/summaries/timing/#rdtsc-paper)）；用 `perf` 和 [Brendan Gregg 的工具集](/zh/summaries/linux-tuning/#gregg)做性能剖析——火焰图告诉你时间去了哪里，eBPF/bpftrace 告诉你为什么。
-- **测量 OS 抖动**：用 [cns-sysjitter](/zh/summaries/tools/#sysjitter) 或 [cyclictest/rtla](/zh/summaries/tools/#cyclictest)：在每个核上跑一个自旋线程，记录每一次被打断。这是判断你的隔离调优是否真正生效的基准事实。
-- **测量机器的拓扑**：用 [core-to-core-latency 或 c2clat](/zh/summaries/tools/#c2clat)：得到每对核心之间通信成本的热力图，它决定线程的摆放。
-- **测量线路** ——生产系统使用带纳秒时间戳的被动分光/镜像（[Corvil/Pico](/zh/summaries/tools/#corvil)）；业界经过审计的横向对比是 [STAC 基准测试](/zh/summaries/tools/#stac)。
-- **报告百分位数**，永远不要报平均值。p99.9 和 max 才是决定你赚钱还是亏钱的数字。
+- **代码**：用 [Google Benchmark](/zh/summaries/software/#google-benchmark) 和 [rdtsc 计时方法](/zh/summaries/timing/#rdtsc-paper)做基准测试，用 `perf` 和 [Brendan Gregg 的工具](/zh/summaries/linux-tuning/#gregg)做性能剖析。火焰图能看出时间花在哪里，eBPF/bpftrace 用来查原因。
+- **操作系统抖动**：[cns-sysjitter](/zh/summaries/tools/#sysjitter) 或 [cyclictest/rtla](/zh/summaries/tools/#cyclictest)。原理是在每个核上跑一个自旋线程，记录它每次被打断的情况。核心隔离有没有生效，看这个结果就知道。
+- **CPU 拓扑**：[core-to-core-latency 或 c2clat](/zh/summaries/tools/#c2clat) 会画出任意两个核心之间的通信延迟，绑核时照着它安排线程。
+- **线路**：生产系统一般用被动分光加纳秒时间戳来测（[Corvil/Pico](/zh/summaries/tools/#corvil)）。想横向比较产品，可以看经过审计的 [STAC 基准测试](/zh/summaries/tools/#stac)。
+- **统计口径**：报百分位数，不报平均值，重点看 p99.9 和最大值。
 
-来自实践者指南的一个好习惯：一次只改一样东西，改的同时保持抖动测量持续运行。很多"优化"是用尾部换均值。
+每次只改一项，改的时候让抖动测量一直开着。不少所谓的优化降低了平均值，却让尾部变差。
 
-## 4. 第 2 级 — 机器：硬件选型与 BIOS {#hardware}
+## 4. 硬件选型与 BIOS {#hardware}
 
 *本节完整参考资料：[服务器硬件与 CPU](/zh/#server-hardware--cpus)。*
 
-**CPU 选型（2026 年）。** 延迟路径需要的是*少而快、缓存充裕的核心*，而不是又多又慢的核心：
+**CPU 选型（2026 年）。** 延迟路径上，核心不用多，但主频要高、缓存要大：
 
-- **超频精品服务器**（Blackcore、Hypertec CIARA）是软件层级的顶配：液冷、体质筛选（binned）、全核约 5+ GHz 的超频 Xeon/Core 处理器，出厂自带调好的 BIOS 配置和烤机测试。超频的收益不止于主频：它还能降低内存延迟（约 34%）、缓存延迟（约 30%）和 PCIe 延迟。（HPE 旧的"Trade and Match"超频产品线已停产——这个细分市场转向了精品厂商。）
-- **AMD EPYC 9006 "Venice"**（Zen 6，2026 年 11 月起供货）是最新一代。[9686F](/zh/summaries/hardware/#epyc-9686f) 提供 96 核、最高 5.3 GHz、384 MB L3 和 PCIe 6.0。我们尚未找到公开的交易延迟测试，因此它前景看好，但有待验证。
-- **AMD EPYC 9005 F 系列**（如 9575F：64 核、5.0 GHz 加速频率、256 MB L3）是必须使用标准服务器时的指定高频 SKU；**EPYC 4004/4005 X3D** 型号把 3D V-Cache（128 MB L3）带入了廉价的单路平台——巨大的 L3 能让订单簿常驻缓存（L3 约 49 周期 vs DRAM 约 350 周期）。
-- **Intel Xeon 6** 的应对是 Latency Optimized Mode（把 mesh/uncore 频率保持在高位——[实测约 17% 提升](/zh/summaries/hardware/#phoronix-lom)）、Efficiency Latency Control，以及 SST-BF（让一部分核心以有保障的更高基础频率运行，供你的热点线程使用）。较新的 Xeon 6+ "Clearwater Forest"（2026 年 6 月）采用约 3.2 GHz 的能效核，追求的是密度而非延迟。
-- **拓扑比品牌重要**：Intel 的 mesh 即使跨 die 也能做到 50–80 ns 的核间延迟；AMD 在 CCX 内部约 8–25 ns，但跨 CCD 要 150–180 ns。用 c2clat 实测，并据此把相互通信的线程绑在一起。
+- **超频服务器**（Blackcore、Hypertec CIARA）：纯软件方案里最快的一档。处理器是挑过体质的 Xeon/Core，液冷，全核约 5 GHz 以上，出厂前调好 BIOS 并做过烤机。除了主频，超频还能降低内存延迟（约 34%）、缓存延迟（约 30%）和 PCIe 延迟。HPE 以前也有超频产品线"Trade and Match"，现已停产。
+- **AMD EPYC 9006 "Venice"**（Zen 6，2026 年 11 月起供货）：最新一代。[9686F](/zh/summaries/hardware/#epyc-9686f) 有 96 核，最高 5.3 GHz，384 MB L3，支持 PCIe 6.0。目前还没找到公开的交易延迟测试，实际表现有待验证。
+- **AMD EPYC 9005 F 系列**：如果只能用标准服务器，这是常见的高频选择，例如 9575F（64 核，最高 5.0 GHz，256 MB L3）。预算有限可以考虑单路的 **EPYC 4004/4005 X3D**，它带 128 MB 的 3D V-Cache，订单簿基本能一直留在 L3 里（L3 约 49 周期，DRAM 约 350 周期）。
+- **Intel Xeon 6**：有三项相关功能。Latency Optimized Mode 让 mesh/uncore 保持高频（[实测提升约 17%](/zh/summaries/hardware/#phoronix-lom)），Efficiency Latency Control 可以调整能效与延迟的取舍，SST-BF 能让一部分核心保证较高的基础频率，适合跑热点线程。2026 年 6 月发布的 Xeon 6+ "Clearwater Forest" 用的是约 3.2 GHz 的能效核，主打高密度，不适合低延迟场景。
+- **看拓扑，不只看品牌**：Intel 的 mesh 跨 die 也能做到 50–80 ns；AMD 在 CCX 内约 8–25 ns，跨 CCD 则要 150–180 ns。先用 c2clat 实测，再把需要互相通信的线程放在相近的核心上。
 
-**已成定论的架构决策：**
+**业内的通行做法：**
 
-- 延迟路径用**单路（single socket）**。跨插槽一跳的核间延迟代价是 2–3.6 倍；把网卡、它的内存和绑定的核心放在同一个插槽/NUMA 节点上。双路机器留给吞吐型工作（风控、回测）。
-- **BIOS 铁律**（[AMD 指南](/zh/summaries/hardware/#amd-9005-tuning)、[Dell](/zh/summaries/hardware/#dell-16g)、[HPE](/zh/summaries/hardware/#hpe-low-latency)、[社区清单](/zh/summaries/hardware/#hft-server-settings)）：SMT/超线程**关**；C1 以深的 C-state **关**（或全关）；最大性能/确定性电源配置；turbo 开；uncore 频率固定在高位；功耗/占用率监控类 SMI **关**（SMI 是不可见的、数微秒级的停顿）；内存跑在最高标称频率、所有通道插满；禁用不用的设备。
+- 延迟路径用**单路服务器**。跨插槽的核间延迟是同插槽的 2–3.6 倍，所以网卡、网卡使用的内存和绑定的核心要在同一个 NUMA 节点上。双路服务器留给风控、回测这类看重吞吐的任务。
+- **BIOS 设置**（参考 [AMD 指南](/zh/summaries/hardware/#amd-9005-tuning)、[Dell](/zh/summaries/hardware/#dell-16g)、[HPE](/zh/summaries/hardware/#hpe-low-latency)、[社区清单](/zh/summaries/hardware/#hft-server-settings)）：SMT/超线程**关**；C1 以深的 C-state **关**（或全关）；最大性能/确定性电源配置；turbo 开；uncore 频率固定在高位；功耗/占用率监控类 SMI **关**（SMI 会造成几微秒的停顿，而且操作系统看不到）；内存按最高标称频率运行，所有通道插满；用不到的设备禁用。
 
-## 5. 第 3 级 — 操作系统：Linux 调优 {#linux}
+## 5. Linux 调优 {#linux}
 
 *本节完整参考资料：[Linux 操作系统调优](/zh/#linux-os-tuning)。*
 
-目标：给你的热点线程**专用且不被打扰的核心**。现代 Linux 能把微秒级的抖动压到几乎为零，但前提是深思熟虑的配置。以下是分层配方，出自 [Red Hat](/zh/summaries/linux-tuning/#rhel-rt)、[Rigtorp](/zh/summaries/linux-tuning/#rigtorp-guide) 和 [SUSE](/zh/summaries/linux-tuning/#suse-cpu-isolation) 的参考资料：
+目标是让热点线程独占核心，不被打扰。配置得当的话，Linux 的抖动可以压得很低。下面的步骤综合自 [Red Hat](/zh/summaries/linux-tuning/#rhel-rt)、[Rigtorp](/zh/summaries/linux-tuning/#rigtorp-guide) 和 [SUSE](/zh/summaries/linux-tuning/#suse-cpu-isolation) 的资料：
 
-1. **给机器分区。** 杂务（内核线程、IRQ、守护进程）放在少数几个核上；其余核心全部隔离出来给应用。`tuned` 的 **cpu-partitioning** 配置文件把这一步自动化了，是 Red Hat 推荐的起点。
-2. **正确地隔离——单靠 `isolcpus` 不算隔离。** 它只是把核心从调度器中移除，但定时器 tick 和 RCU 回调仍会触发（[一个真实案例：在"已隔离"的核上每 4 ms 出现 200 µs 尖刺](/zh/summaries/linux-tuning/#isolcpus-hft)）。完整配方是 `isolcpus=`（或 cgroup-v2 isolated partition）**+ `nohz_full=`**（自适应无 tick——每秒仅残留一次 tick）**+ `rcu_nocbs=`**（卸载 RCU 回调）**+ `irqaffinity=`**（把中断引导到杂务核心上）。
-3. **消灭频率与睡眠状态切换。** 使用 performance governor；通过 `cpu_dma_latency` PM-QoS 限制 C-state（tuned 的延迟类配置文件会保持它打开）——从深度 C-state 唤醒要花数十微秒。
-4. **驯服内存。** 静态 hugepages（减少 TLB miss）、`mlockall()`（杜绝缺页）、关 swap、关透明大页、关自动 NUMA 均衡。当心 [TLB shootdown](/zh/summaries/linux-tuning/#tlb-shootdowns)：进程中任何线程的 `munmap`/`madvise` 都可能打断该进程的每一个核——预分配内存，热路径上永不释放。
-5. **对投机执行缓解措施做出决策。** 在物理上受保护的单租户交易主机上，`mitigations=off` 是标准做法（开启时历史上有 15–25% 的性能损失；较新的 CPU 在硬件层面修复了更多问题）。逐台主机做风险评估。
-6. **考虑 PREEMPT_RT。** 实时抢占**自 Linux 6.12（2024 年 11 月）起已进入主线**——不再需要树外补丁——`kernel-rt` 随标准版 RHEL 9/10 一同发布。如果你自行构建内核，7.3 是 [2026 年的长期支持版本](https://www.phoronix.com/news/Linux-7.3-LTS-Confirmed)，至少维护到 2028 年 10 月。注意 RT 优化的是*最坏情况*的调度延迟，有时以少量吞吐为代价；很多交易负载更偏好"调优后的标准内核 + 忙轮询"。Red Hat 的经验法则：标准内核调优就能拿到约 90% 的收益。
-7. **验证。** `rtla timerlat`/`osnoise`（内核 5.17+）、sysjitter、cyclictest——每次改动之后都要跑。
+1. **划分核心。** 内核线程、中断和守护进程集中到少数几个核上，其余核心隔离出来给应用用。`tuned` 的 **cpu-partitioning** 配置可以自动完成这一步，Red Hat 也建议从它开始。
+2. **隔离要做完整，只加 `isolcpus` 不够。** 它只把核心移出调度器，定时器 tick 和 RCU 回调照样会来（[有人在"已隔离"的核上每 4 ms 就遇到一次 200 µs 的尖峰](/zh/summaries/linux-tuning/#isolcpus-hft)）。完整的组合是 `isolcpus=`（或 cgroup-v2 isolated partition）、`nohz_full=`（把 tick 降到每秒一次）、`rcu_nocbs=`（把 RCU 回调移走）和 `irqaffinity=`（把中断引到其他核上）。
+3. **避免变频和休眠。** 使用 performance governor，并通过 `cpu_dma_latency` 限制 C-state（tuned 的延迟类配置会自动设置）。从深度 C-state 唤醒要几十微秒。
+4. **内存。** 使用静态 hugepages（减少 TLB miss）和 `mlockall()`（避免缺页），关闭 swap、透明大页和自动 NUMA 均衡。还要留意 [TLB shootdown](/zh/summaries/linux-tuning/#tlb-shootdowns)：任何一个线程调用 `munmap` 或 `madvise`，都可能打断同一进程占用的所有核心。内存要提前分配好，热路径上不要释放。
+5. **安全缓解措施。** 交易主机如果有物理防护、又只有自己在用，通常会加 `mitigations=off`。早期开启缓解措施会损失 15–25% 的性能，新 CPU 在硬件上修复了更多漏洞，损失小一些。关之前要逐台评估风险。
+6. **PREEMPT_RT。** 实时抢占**从 Linux 6.12（2024 年 11 月）起进入主线**，不用再打补丁，RHEL 9/10 标准版也自带 `kernel-rt`。自己编译内核的话，可以用 [2026 年的长期支持版本 7.3](https://www.phoronix.com/news/Linux-7.3-LTS-Confirmed)，它至少维护到 2028 年 10 月。RT 改善的是*最坏情况*下的调度延迟，吞吐可能略降，所以很多交易系统还是用调优过的标准内核加忙轮询。按 Red Hat 的经验，调好标准内核就能拿到约 90% 的收益。
+7. **验证。** 每次改动后都跑一遍 `rtla timerlat`/`osnoise`（内核 5.17+）、sysjitter 或 cyclictest。
 
-## 6. 第 4 级 — 网络路径 {#network}
+## 6. 网络 {#network}
 
 *本节完整参考资料：[网络、网卡与内核旁路](/zh/#networking-nics--kernel-bypass)。*
 
-**先理解内核路径**（[CUBRID 心智模型](/zh/summaries/networking/#cubrid)、[packagecloud 深度剖析](/zh/summaries/networking/#packagecloud)、[整合版现代指南](/zh/summaries/networking/#ntk148v)）。内核栈每个包要花微秒级的成本（系统调用、拷贝、中断、softIRQ），单核上限约 100 万 pps——但正确的调优（多队列网卡、RSS/RFS、IRQ 亲和性、一切 NUMA 本地化、忙轮询）能换来很多：[不绕过内核也能 100 万+ pps](/zh/summaries/networking/#cf-million-packets)，[真实服务器上 5 倍提升、每个旋钮都有测量](/zh/summaries/networking/#talawah)。而且在最后一微秒不值钱的所有场景，[留在内核里的理由很充分](/zh/summaries/networking/#cf-kernel-tcp)：你保住了路由、防火墙、工具链和可运维性。
+**先弄懂内核网络栈**（[CUBRID 的入门讲解](/zh/summaries/networking/#cubrid)、[packagecloud 的源码级分析](/zh/summaries/networking/#packagecloud)、[ntk148v 的综合指南](/zh/summaries/networking/#ntk148v)）。系统调用、拷贝、中断和 softIRQ 加起来，每个包要花几微秒，单核大约处理 100 万 pps。用好多队列网卡、RSS/RFS、中断亲和性、NUMA 本地化和忙轮询，提升很可观：有人[不绕过内核就做到了 100 万+ pps](/zh/summaries/networking/#cf-million-packets)，也有人[把一台真实服务器的吞吐提高到 5 倍，并逐项记录了效果](/zh/summaries/networking/#talawah)。如果不需要抠最后一微秒，[留在内核里更省事](/zh/summaries/networking/#cf-kernel-tcp)，路由、防火墙和现有工具都能照常使用。
 
-**内核旁路**是交易热路径上的标准做法。协议栈把网卡映射进用户态；应用以轮询（自旋）取代中断：
+**内核旁路**在交易热路径上很普遍。做法是把网卡直接映射到用户态，应用不断轮询，不再等中断：
 
-- **AMD Solarflare**：[Onload](/zh/summaries/networking/#openonload) 对未修改的 socket 应用做透明加速（2021 年起开源；通过 AF_XDP 可运行在其他网卡上）；**ef_vi** 是位于延迟下限的原始 layer-2 API；**TCPDirect** 介于两者之间。全部收录在 [UG1586](/zh/summaries/networking/#onload-guide) 中。
-- **NVIDIA（Mellanox 血统）**：**XLIO** 取代了 VMA 做 socket 加速；[Rivermax + NEIO FastSockets](/zh/summaries/networking/#rivermax)（序列化约 0.25 µs）是 2025 年面向行情数据的方案；全自研数据通路则用 DPDK 的 mlx5 驱动。
-- **DPDK** 在你掌控整条包路径（行情处理器、网关）时仍是金标准。**AF_XDP** 是"够快、运维更简单"的中间路线；**io_uring** 对一般异步 I/O 有帮助，但不是 tick-to-trade 的工具。
+- **AMD Solarflare**：[Onload](/zh/summaries/networking/#openonload) 可以直接加速现有的 socket 程序，不用改代码（2021 年开源，通过 AF_XDP 也能用在其他网卡上）。**ef_vi** 是延迟最低的二层 API，**TCPDirect** 介于两者之间。用法都在 [UG1586](/zh/summaries/networking/#onload-guide) 里。
+- **NVIDIA（原 Mellanox）**：socket 加速用 **XLIO**，它取代了 VMA。行情数据可以看 2025 年推出的 [Rivermax + NEIO FastSockets](/zh/summaries/networking/#rivermax)（序列化约 0.25 µs）。完全自研数据通路则用 DPDK 的 mlx5 驱动。
+- **DPDK** 适合整条收发路径都自己写的程序，例如行情处理器和网关。**AF_XDP** 稍慢，但运维简单。**io_uring** 对一般的异步 I/O 有帮助，不适合用在 tick-to-trade 路径上。
 
-**网卡（2026 年）**：AMD Solarflare **X4**（2025 年 10 月，定制 ASIC、PCIe Gen5、CTPIO 直通发送）领跑软件交易细分市场，[经审计的主机到主机成绩](/zh/examples/#stac-n1)为平均 1.03 µs、P99 1.18 µs，并可在支持的 CPU 上[把数据包直接写入 CPU 缓存](/zh/summaries/networking/#x4-sdci)；**X3522**/X2522 部署广泛；[Cisco Nexus SmartNIC（前 ExaNIC）](/zh/summaries/networking/#exanic)仍能做到 568 ns 的触发到响应，但已进入维护模式；NVIDIA ConnectX-7/8 常见于行情分发、抓包和 RoCE 后端。
+**网卡（2026 年）**：软件交易的首选是 AMD Solarflare **X4**（2025 年 10 月发布，定制 ASIC，PCIe Gen5，CTPIO 直通发送）。[经审计的主机到主机延迟](/zh/examples/#stac-n1)为平均 1.03 µs、P99 1.18 µs，配合支持的 CPU 还能[把数据包直接写进 CPU 缓存](/zh/summaries/networking/#x4-sdci)。老型号 **X3522**/X2522 仍在大量使用。[Cisco Nexus SmartNIC（原 ExaNIC）](/zh/summaries/networking/#exanic)的触发到响应是 568 ns，但产品已进入维护模式。NVIDIA ConnectX-7/8 多用于行情分发、抓包和 RoCE。
 
-**交换机**：自 Cisco 于 2023 年对前 Exablaze 的 Nexus 3550 产品线停售后，[Arista 7130](/zh/summaries/networking/#arista-7130) 独占超低延迟细分市场：layer-1 转发约 4 ns，MetaMux FPGA 复用约 39 ns，MetaWatch 分光镜像带亚纳秒时间戳。常规超低延迟交换机（约 150–250 ns）用于汇聚层。
+**交换机**：Cisco 在 2023 年停售原 Exablaze 的 Nexus 3550 之后，超低延迟交换机基本就剩 [Arista 7130](/zh/summaries/networking/#arista-7130)。它的 layer-1 转发约 4 ns，MetaMux 复用约 39 ns，MetaWatch 可以做亚纳秒时间戳的镜像。普通低延迟交换机（约 150–250 ns）用在汇聚层。
 
-**RDMA/InfiniBand**：角色自 2018 年以来发生了变化——面向交易所的路径是以太网 UDP 组播；RDMA 以 RoCEv2 fabric 的形式存活于公司*内部*（分发、存储、抓包，约 2–5 µs 级别）。如果你要构建这类系统，[RDMA 编程手册](/zh/summaries/networking/#rdma-manual)仍是参考标准。
+**RDMA/InfiniBand**：对接交易所的线路现在都是以太网 UDP 组播。RDMA 主要以 RoCEv2 的形式用在公司内网，做数据分发、存储和抓包，延迟约 2–5 µs。要做这类系统，可以参考 [RDMA 编程手册](/zh/summaries/networking/#rdma-manual)。
 
-## 7. 第 5 级 — 代码 {#code}
+## 7. 代码 {#code}
 
 *本节完整参考资料：[编程语言与代码](/zh/#programming-languages--code)。*
 
-语言是最小的选择；**机械同情（mechanical sympathy）**——写出 CPU 能够可预测地执行的代码——才是真正的功夫：
+选什么语言影响不大，关键是了解硬件怎么执行你的代码。英文圈把这叫 mechanical sympathy。
 
-- **掌控缓存。** 数据布局决定一切：连续数组优于基于节点的容器，有序 vector 优于 map，每个写者独占一个缓存行（cache line）（避免伪共享——用 `std::hardware_destructive_interference_size` 做填充）。订单簿首先是个数据结构问题，其次才是算法问题（[Gross 2024](/zh/summaries/software/#gross-2024)）。
-- **热路径上不做任何慢的事。** 不分配内存、不做系统调用、不抛异常、不加锁、不缺页。一切预分配；绑定线程；用忙轮询代替睡眠。让热路径保持*热*：如果它很少被执行，连分支预测器和指令缓存都会变冷——所以要用假流量做**缓存预热**，这是[帝国理工研究](/zh/summaries/software/#hft-paper)实测的两个最大收益之一（另一个：`constexpr`——把计算挪到编译期）。
-- **并发：消息传递优于共享。** 经典设计是单线程业务逻辑，由无锁（lock-free）SPSC 队列供数（[从零构建一个](/zh/summaries/software/#frasch-spsc)，[rigtorp 的实现](/zh/summaries/software/#rigtorp)）。认真学好内存模型（[Pikus 讲原子操作](/zh/summaries/software/#pikus-atomics)、[Sutter 的上下两部](/zh/summaries/software/#sutter-lockfree)、[Vyukov 的 1024cores](/zh/summaries/software/#vyukov-1024cores)）——并且记住"lock-free"说的是进展保证（progress guarantee），不等于自动变快。
-- **C++** 仍是业界默认（上面那批 CppCon 经典，如今由 Optiver 的演讲领衔）。**Rust** 已实现事实上的延迟持平并快速增长——[Databento 的对比](/zh/summaries/software/#rust-vs-cpp)是 2026 年最坦诚的共识；C++ 保有生态优势。**Java** 只要你坚决不产生垃圾，也能做到低微秒级：[LMAX Disruptor、Chronicle Queue](/zh/summaries/software/#disruptor-chronicle)，消息传递/集群用 [Aeron](/zh/summaries/software/#aeron)，无停顿 GC 用 [Azul C4](/zh/summaries/software/#azul-zing) 或 OpenJDK 的分代 ZGC（JDK 21+）。
-- **懂协议。** 真实系统说的是 MoldUDP64/SoupBinTCP 上的 ITCH/OUCH 或各交易所的等价物——[Databento 的市场微观结构指南](/zh/summaries/software/#databento-micro)是平易近人的参考。
-- **来自交易所自身的架构课**（[Thompson：Evolution of Financial Exchange Architectures](/zh/summaries/software/#thompson-exchange)）：确定性的单线程逻辑 + 定序事件日志 + 复制状态机，在延迟和正确性上都胜过分布式锁。
+- **用好缓存。** 数据布局影响最大：能用连续数组就不用链式容器，能用有序 vector 就不用 map。每个写线程独占一个缓存行，用 `std::hardware_destructive_interference_size` 填充，避免伪共享。订单簿怎么存，比用什么算法更要紧（[Gross 2024](/zh/summaries/software/#gross-2024)）。
+- **热路径上避开慢操作。** 不分配内存，不做系统调用，不抛异常，不加锁，不触发缺页。内存提前分配，线程绑核，用忙轮询代替睡眠。很少执行的代码，分支预测器和指令缓存会变冷，所以要定期用模拟数据跑一遍来**预热缓存**。[帝国理工的研究](/zh/summaries/software/#hft-paper)里，收益最大的两项就是缓存预热和 `constexpr`（把计算提前到编译期）。
+- **并发：传消息，少共享。** 常见设计是业务逻辑单线程，用无锁 SPSC 队列喂数据（[从零写一个](/zh/summaries/software/#frasch-spsc)，[rigtorp 的实现](/zh/summaries/software/#rigtorp)）。内存模型要学扎实（[Pikus 讲原子操作](/zh/summaries/software/#pikus-atomics)、[Sutter 的上下两讲](/zh/summaries/software/#sutter-lockfree)、[Vyukov 的 1024cores](/zh/summaries/software/#vyukov-1024cores)）。注意，"无锁"只保证程序整体能向前推进，不代表一定更快。
+- **语言。** 用得最多的还是 **C++**，生态也最全。**Rust** 的延迟已经和它差不多，用的人越来越多，可以看 [Databento 的对比](/zh/summaries/software/#rust-vs-cpp)。**Java** 只要不产生垃圾，也能做到几微秒：队列用 [LMAX Disruptor、Chronicle Queue](/zh/summaries/software/#disruptor-chronicle)，消息和集群用 [Aeron](/zh/summaries/software/#aeron)，低停顿 GC 用 [Azul C4](/zh/summaries/software/#azul-zing) 或 OpenJDK 的分代 ZGC（JDK 21+）。
+- **熟悉协议。** 实际系统要对接 ITCH/OUCH（跑在 MoldUDP64/SoupBinTCP 上）或各交易所自己的协议。[Databento 的指南](/zh/summaries/software/#databento-micro)比较好读。
+- **参考交易所的架构。** 单线程处理业务，事件按顺序写日志，再用复制状态机做容错。这种做法比分布式锁更快，也更不容易出错（[Thompson：Evolution of Financial Exchange Architectures](/zh/summaries/software/#thompson-exchange)）。
 
-## 8. 第 6 级 — 硬件加速：FPGA 与 ASIC {#fpga}
+## 8. FPGA 与 ASIC {#fpga}
 
 *本节完整参考资料：[FPGA 与硬件加速](/zh/#fpga--hardware-acceleration)。*
 
-当软件走到尽头（约 1 µs），数据通路就要搬进硬件：
+软件大约做到 1 µs 就很难再快，继续压延迟要靠硬件：
 
-- **FPGA 买到的是什么**：确定性的流水线延迟——解析、建簿、决策、发单全部在门级硬件（gateware）中完成，不受缓存、调度器和中断影响。有竞争力的典型 tick-to-trade：几十到几百纳秒（[一条可落地实现的 ITCH/OUCH 流水线](/zh/summaries/fpga/#dgway-itch-ouch)）。
-- **当前最高水平**：AMD 的 [Alveo UL3524](/zh/summaries/fpga/#ul3524)（2023 年）是第一款专为交易打造的 FPGA 卡（<3 ns 收发器）；Exegy + AMD 在它上面用异步（无时钟）关键路径创下 [13.9 ns 的 STAC-T0 纪录](/zh/summaries/fpga/#stac-t0-record)（2024 年），抖动约 200 ps。更便宜的 UL3422（2024 年）把这个层级推向了更低价位的市场。
-- **常见架构是混合式的**：FPGA 承担线速热路径；软件（内核旁路 C++）承担策略、风控以及一切每天都在变的东西。厂商出售现成的构建模块——[Orthogone](/zh/summaries/fpga/#orthogone)（17.1 ns MAC/PCS、6.2 ns 发送侧 TCP offload）、Exegy/Enyx、[Algo-Logic](/zh/summaries/fpga/#algo-logic)、Xelera（FPGA 上的 ML 推理）。
-- **最前沿**：顶级公司把确定性功能烧进 **ASIC**（10–50 ns，僵化且资本密集）或 eFPGA 嵌入 ASIC 的混合方案；下一个战场是关键路径上的在线 ML 推理（[战略综述](/zh/summaries/fpga/#ateam-fpga)）。
+- **FPGA 的好处**是延迟稳定。解析行情、更新订单簿、决策、发单都在硬件逻辑里完成，不受缓存、调度和中断影响。tick-to-trade 一般在几十到几百纳秒（[一个 ITCH/OUCH 实现示例](/zh/summaries/fpga/#dgway-itch-ouch)）。
+- **目前的纪录**是 Exegy 和 AMD 在 2024 年创下的 [13.9 ns（STAC-T0）](/zh/summaries/fpga/#stac-t0-record)，关键路径用了异步（无时钟）设计，抖动约 200 ps。所用的 [Alveo UL3524](/zh/summaries/fpga/#ul3524)（2023 年）是第一款专为交易设计的 FPGA 卡，收发器延迟低于 3 ns。2024 年又出了便宜一些的 UL3422。
+- **多数公司用混合架构**：FPGA 跑热路径，策略、风控和经常要改的部分留给软件。现成的 IP 可以买，例如 [Orthogone](/zh/summaries/fpga/#orthogone)（17.1 ns MAC/PCS、6.2 ns 发送侧 TCP offload）、Exegy/Enyx、[Algo-Logic](/zh/summaries/fpga/#algo-logic) 和 Xelera（FPGA 上的 ML 推理）。
+- **再往上**，头部公司会把固定不变的功能做成 **ASIC**（10–50 ns，贵，做好就不能改），或者在 ASIC 里嵌入 eFPGA。也有公司开始在关键路径上跑 ML 推理（[行业综述](/zh/summaries/fpga/#ateam-fpga)）。
 
-## 9. 时间：时钟同步与时间戳 {#time}
+## 9. 时钟同步与时间戳 {#time}
 
 *本节完整参考资料：[时钟同步与时间戳](/zh/#time-synchronization--timestamping)。*
 
-没有严肃的时钟，你既无法测量交易系统，也无法合法运营它：
+时钟不准，延迟就测不准，合规也过不了关：
 
-- **监管划定了底线**：欧盟 MiFID II RTS 25 要求 HFT 公司与 UTC 的偏差保持在 **100 µs 以内、时间戳粒度 1 µs**，且有文档记录、可溯源（[监管要求到 Linux 的映射](/zh/summaries/timing/#mifid-rts25)；注意 RTS 25 的后续版本正在进行中的 MiFID 评审里起草）。
-- **带硬件时间戳的 PTP（IEEE 1588-2019）** 是主力方案：在支持硬件时间戳的网卡上跑 [linuxptp](/zh/summaries/timing/#linuxptp)（`ptp4l` + `phc2sys`），保守可达约 3 µs，好硬件上可达约 10 ns——但[网卡选择能让精度相差 45 倍](/zh/summaries/timing/#nic-ptp-accuracy)，所以务必实测。[Meta 的部署](/zh/summaries/timing/#meta-ptp)（最坏约 436 ns，全套开源）是参考架构。
-- **开放硬件吃掉了 grandmaster 市场**：[OCP Time Card](/zh/summaries/timing/#time-card)（PCIe 卡上集成 GNSS + 原子钟）能把任何服务器变成 stratum-1 时间设备。
-- **亚纳秒级**：[White Rabbit](/zh/summaries/timing/#white-rabbit)——CERN 的技术，现已成为 PTP High Accuracy profile——由 [Deutsche Börse 作为托管服务提供](/zh/summaries/timing/#eurex-wr)：你直接同步到交易所自己的时钟。
-- **机箱之内**：借助 invariant TSC 和 [rdtsc 方法论](/zh/summaries/timing/#rdtsc-paper)实现时钟周期级精确计时。
+- **监管要求**：欧盟 MiFID II RTS 25 规定，高频交易公司的时钟与 UTC 偏差不超过 **100 µs，时间戳粒度 1 µs**，并且要有文档、可溯源（[Linux 上怎么满足](/zh/summaries/timing/#mifid-rts25)）。MiFID 正在修订，RTS 25 会有新版本。
+- **PTP（IEEE 1588-2019）加硬件时间戳**是主流方案。在支持硬件时间戳的网卡上跑 [linuxptp](/zh/summaries/timing/#linuxptp)（`ptp4l` + `phc2sys`），保守估计约 3 µs，硬件好的话约 10 ns。不同网卡的[精度能差 45 倍](/zh/summaries/timing/#nic-ptp-accuracy)，一定要实测。大规模部署可以参考 [Meta 的做法](/zh/summaries/timing/#meta-ptp)，最差约 436 ns，软件全部开源。
+- **时间服务器**：[OCP Time Card](/zh/summaries/timing/#time-card) 是一块开源 PCIe 卡，带 GNSS 接收器和原子钟，插上就能把普通服务器变成 stratum-1 时间源，不必再买专用设备。
+- **亚纳秒级**：[White Rabbit](/zh/summaries/timing/#white-rabbit) 出自 CERN，现已写入 PTP 标准的 High Accuracy profile。[德意志交易所在机房里提供这项服务](/zh/summaries/timing/#eurex-wr)，客户可以直接和交易所的时钟同步。
+- **单机计时**：用 invariant TSC 和 [rdtsc 方法](/zh/summaries/timing/#rdtsc-paper)，可以精确到时钟周期。
 
 ## 10. 真实系统能做到多快 {#real-world}
 
-用公开的结果来检验你的目标。四个值得记住的数字：
+定目标时可以参考这几个公开数字：
 
 - **一台调优过的现成服务器**，在两台主机之间传递一条小消息[平均 1.03 µs，P99 1.18 µs](/zh/examples/#stac-n1)，不含任何交易逻辑。
-- **Eurex 上最快的公司**反应时间为 [2.787 µs](/zh/examples/#eurex)，在交易所侧测量，包含其托管网络。约有十家与之相差不超过约 43 ns。
-- **延迟在 10–100 µs 的交易所**是正常且体面的水平：[NYSE Pillar 约 26 µs](/zh/examples/#nyse)，[EDX Markets 73 µs](/zh/examples/#edx)。
-- **公有云**即使使用内核旁路，服务器之间也要[几十微秒](/zh/examples/#aws)。
+- **Eurex 上最快的公司**反应时间为 [2.787 µs](/zh/examples/#eurex)，这是在交易所一侧测的，包含机房网络的时间。大约有十家公司与最快者的差距在 43 ns 以内。
+- **交易所**做到 10–100 µs 就算不错：[NYSE Pillar 约 26 µs](/zh/examples/#nyse)，[EDX Markets 73 µs](/zh/examples/#edx)。
+- **公有云**里，就算用了内核旁路，服务器之间也要[几十微秒](/zh/examples/#aws)。
 
-[案例页](/zh/examples/)收录了完整数据、各数字的测量方，以及[延迟目标与方案对照表](/zh/examples/#choosing)。
+更多数据和测量方见[案例页](/zh/examples/)，那里还有一张[延迟目标与方案对照表](/zh/examples/#choosing)。
 
-## 11. 成长路线图：入门 → 专家 {#roadmap}
+## 11. 学习路线 {#roadmap}
 
-**阶段 0 — 打基础（数周）。** 理解业务领域和机器。读 [tick-to-trade](/zh/summaries/networking/#tick-to-trade)；看 [Godbolt 讲 CPU](/zh/summaries/software/#godbolt-cpu) 和 [Doumler 的两部曲](/zh/summaries/software/#doumler)；学习[内核网络路径](/zh/summaries/networking/#cubrid)。交付物：你能讲清一微秒都花在了哪里。
+**阶段 0：打基础（几周）。** 读 [tick-to-trade](/zh/summaries/networking/#tick-to-trade)，看 [Godbolt 讲 CPU](/zh/summaries/software/#godbolt-cpu) 和 [Doumler 的两场演讲](/zh/summaries/software/#doumler)，了解[内核网络路径](/zh/summaries/networking/#cubrid)。学完应该能说清楚一微秒花在了哪里。
 
-**阶段 1 — 测量（数周）。** 在一台 Linux 机器上搭好 Google Benchmark、`perf` + 火焰图、sysjitter 和 c2clat。给一切建立基线。交付物：一份原厂硬件与内核的延迟/抖动报告。
+**阶段 1：学会测量（几周）。** 在一台 Linux 机器上装好 Google Benchmark、`perf` 和火焰图、sysjitter、c2clat，测出未调优时的延迟和抖动，写成一份报告。
 
-**阶段 2 — 调优机器（一个月）。** 应用 [BIOS 铁律](/zh/summaries/hardware/#hft-server-settings)和 [Linux 配方](/zh/summaries/linux-tuning/#rigtorp-guide)：cpu-partitioning、`nohz_full`、IRQ 引导、hugepages、governor。每次改动后重新测量。交付物：sysjitter 证明确实安静的隔离核心。
+**阶段 2：调机器（一个月）。** 按 [BIOS 清单](/zh/summaries/hardware/#hft-server-settings)和 [Linux 步骤](/zh/summaries/linux-tuning/#rigtorp-guide)逐项设置：cpu-partitioning、`nohz_full`、中断绑定、hugepages、governor。每改一项重测一次，直到 sysjitter 显示隔离核心上几乎没有中断。
 
-**阶段 3 — 调优网络（一个月）。** 先做内核内的多队列/RSS/IRQ 亲和性/忙轮询（[Cloudflare](/zh/summaries/networking/#cf-million-packets)、[talawah](/zh/summaries/networking/#talawah)）；再用 [Onload](/zh/summaries/networking/#openonload) 或 XLIO 做内核旁路；用 [sockperf](/zh/summaries/tools/#sockperf) 测量。交付物：一条低于 2 µs 的回显路径，并有直方图为证。
+**阶段 3：调网络（一个月）。** 先在内核里调多队列、RSS、中断亲和性和忙轮询（[Cloudflare](/zh/summaries/networking/#cf-million-packets)、[talawah](/zh/summaries/networking/#talawah)），再用 [Onload](/zh/summaries/networking/#openonload) 或 XLIO 做内核旁路，用 [sockperf](/zh/summaries/tools/#sockperf) 测量。目标是回显延迟低于 2 µs，并画出延迟分布。
 
-**阶段 4 — 写热路径代码（数月）。** [从零构建](/zh/summaries/software/#frasch-spsc)一个 SPSC 队列；认真学好[原子操作](/zh/summaries/software/#pikus-atomics)；用缓存友好的布局写一个 ITCH 解析器和订单簿；对照[帝国理工研究的结论](/zh/summaries/software/#hft-paper)做基准测试。打开代码边看边学 [Optiver 的演讲](/zh/summaries/software/#gross-2024)。交付物：一个热路径上永不分配内存、永不系统调用的行情处理器 + 订单簿。
+**阶段 4：写热路径代码（几个月）。** [从零写](/zh/summaries/software/#frasch-spsc)一个 SPSC 队列，把[原子操作](/zh/summaries/software/#pikus-atomics)学扎实，再写一个缓存友好的 ITCH 解析器和订单簿，和[帝国理工的结果](/zh/summaries/software/#hft-paper)对照。[Optiver 的演讲](/zh/summaries/software/#gross-2024)建议边看边写。写完后，热路径上不应该有内存分配和系统调用。
 
-**阶段 5 — 生产级（持续进行）。** 带硬件时间戳的 PTP 时钟同步；被动抓包与百分位监控；基于确定性重放的架构（[Thompson](/zh/summaries/software/#thompson-exchange)）；路径内的风控检查。这个领域的大多数职业生涯都在这一层。
+**阶段 5：上生产（长期）。** 部署带硬件时间戳的 PTP，做被动抓包和百分位监控，架构支持确定性重放（[Thompson](/zh/summaries/software/#thompson-exchange)），下单路径里加上风控检查。大多数从业者的日常工作都在这一阶段。
 
-**阶段 6 — 硬件层级（专精方向）。** 面向真实协议的 FPGA 开发（[Design Gateway 实战讲解](/zh/summaries/fpga/#dgway-itch-ouch)）、厂商 IP、STAC-T0 式的测量。这是一套不同的技能——大多数公司先买后建。
+**阶段 6：硬件（专门方向）。** 用 FPGA 对接真实协议（[Design Gateway 的讲解](/zh/summaries/fpga/#dgway-itch-ouch)），使用厂商 IP，按 STAC-T0 的方法测量。这需要另一套技能，多数公司会先买现成方案，再考虑自研。
 
 ---
 
-*发现错误或遗漏的资源？[提交 issue](https://github.com/datar/low-latency-system/issues)。带逐条摘要的完整参考列表在[首页](/zh/)，本次 2026 年更新背后的调研在[研究笔记](/research/)（英文）中。*
+*发现错误或遗漏，欢迎[提交 issue](https://github.com/datar/low-latency-system/issues)。全部参考资料和摘要在[首页](/zh/)，2026 年更新的调研过程见[研究笔记](/research/)（英文）。*
