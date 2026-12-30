@@ -10,6 +10,8 @@ nav: research
 
 This site was originally curated around 2016–2018. In July 2026 the entire collection was re-researched and rebuilt. This page documents **how** the research was done and **what** it found, so readers can judge the update's reliability. The file-by-file changelog with rationale is in [CHANGES.md](https://github.com/datar/low-latency-system/blob/master/CHANGES.md) in the repository.
 
+> **December 2026 addendum.** We added the [examples page](/examples/) and updated the hardware, network and kernel entries for developments since July: EPYC 9006, the first audited Solarflare X4 results, and Linux 7.3 LTS. We looked for a STAC-T0 result newer than the 13.9 ns record of 2024 and found none. Most source sites could not be opened directly this time, so the new figures come from search extracts of the source pages, and the links from July were **not** re-checked.
+
 ## Process {#process}
 
 1. **Inventory.** Every reference on the old one-page site (~85 links across 20 sections) was extracted and grouped into five research areas: server hardware & CPUs; networking/NICs/kernel bypass; Linux OS tuning; FPGA, time sync & measurement tools; software engineering & languages.

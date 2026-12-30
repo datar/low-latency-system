@@ -1,3 +1,15 @@
+# Changes — December 2026 Update
+
+| Change | Why |
+|---|---|
+| **New `/examples/` page** (`examples.md`, `zh/examples.md`), a summary table on both home pages, a guide section and a nav link | Readers could learn the techniques but had few real results to compare against. Every figure states what was measured and who measured it |
+| **EPYC 9006 (9686F)** added to the hardware section | Generally available since November 10, 2026. Marked as having no published trading-latency results yet |
+| **STAC-N1 X4 audits and AMD's SDCI whitepaper** added to the network section | First audited results for the current flagship trading NIC (autumn 2026) |
+| **Linux 7.3 LTS / 7.4** noted | 7.3 is the 2026 long-term kernel |
+| **English and Chinese wording revised** on the home, guide, examples and summary pages | Many passages read as machine-written or, in Chinese, as translated. Benchmark figures and links are unchanged. Two errors were corrected: light covers ~200 km of fiber in 1 ms (not ~150 km), and generational ZGC is available since JDK 21 (not the default since then) |
+
+**How it was sourced:** figures come from search extracts of the source pages, because most source sites could not be opened directly from the research environment. Where sources disagreed, the figure was dropped or the disagreement stated. Links from the July update were not re-checked.
+
 # Changes — July 2026 Site Rebuild
 
 This file records every change made in the July 2026 update and why. The research process and findings behind these changes are on the site at [/research/](https://lowlatencysystem.com/research/) (`research.md`).

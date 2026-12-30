@@ -269,17 +269,21 @@
   {% if page.lang == 'zh' %}
     {% assign nav_home = '资源列表' %}
     {% assign nav_guide = '完整指南' %}
+    {% assign nav_examples = '真实案例' %}
     {% assign nav_research = '研究记录' %}
     {% assign home_url = '/zh/' %}
     {% assign guide_url = '/zh/guide/' %}
+    {% assign examples_url = '/zh/examples/' %}
     {% assign research_url = '/research/' %}
     {% assign lang_label = 'English' %}
   {% else %}
     {% assign nav_home = 'References' %}
     {% assign nav_guide = 'The Guide' %}
+    {% assign nav_examples = 'Examples' %}
     {% assign nav_research = 'Research Notes' %}
     {% assign home_url = '/' %}
     {% assign guide_url = '/guide/' %}
+    {% assign examples_url = '/examples/' %}
     {% assign research_url = '/research/' %}
     {% assign lang_label = '中文' %}
   {% endif %}
@@ -290,6 +294,7 @@
       <nav class="site-nav">
         <a href="{{ home_url }}" {% if page.nav == 'home' %}class="active"{% endif %}>{{ nav_home }}</a>
         <a href="{{ guide_url }}" {% if page.nav == 'guide' %}class="active"{% endif %}>{{ nav_guide }}</a>
+        <a href="{{ examples_url }}" {% if page.nav == 'examples' %}class="active"{% endif %}>{{ nav_examples }}</a>
         <a href="{{ research_url }}" {% if page.nav == 'research' %}class="active"{% endif %}>{{ nav_research }}</a>
         <a href="https://github.com/datar/low-latency-system">GitHub</a>
         <a class="lang-switch" href="{{ page.translation | default: '/' }}" title="Switch language">{{ lang_label }}</a>
