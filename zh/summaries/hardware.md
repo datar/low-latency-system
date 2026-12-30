@@ -13,6 +13,12 @@ nav: home
 
 ---
 
+## AMD EPYC 9686F — EPYC 9006 高频型号 {#epyc-9686f}
+
+**来源：** [phoronix.com 评测](https://www.phoronix.com/review/amd-epyc-9686f) · [AMD 产品页](https://www.amd.com/en/products/processors/server/epyc/9006-series/amd-epyc-9686f.html) · <span class="lvl lvl-i">进阶</span> · 2026 年 11 月
+
+AMD 第六代 EPYC 9006 "Venice" 系列（Zen 6）中的高频型号，该系列于 2026 年 11 月 10 日正式供货。它有 96 个核心，最高加速频率 5.3 GHz，配备 384 MB L3 缓存、16 条内存通道和 96 条 PCIe 6.0 通道，使用新的 SP7 插槽。这是一颗又大又热的芯片——功耗可在 400–600 W 之间配置——更适合整合型主机，而非只跑单一策略的精简服务器。Phoronix 测试的是通用 Linux 负载而非交易：从 EPYC 9005 F 系列迁移之前，请自行测量核间延迟和网络延迟。
+
 ## AMD EPYC 9005 BIOS 与工作负载调优指南（Pub 58467） {#amd-9005-tuning}
 
 **来源：** [docs.amd.com](https://docs.amd.com/v/u/en-US/58467_amd-epyc-9005-tg-bios-and-workload) · <span class="lvl lvl-a">高级</span> · rev 2.2，2026 年 6 月

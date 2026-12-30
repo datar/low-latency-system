@@ -31,6 +31,18 @@ OpenOnload——无需修改即可加速 BSD 套接字应用的用户态网络�
 
 AMD 为当前旗舰交易网卡家族发布的博文：X4522（2× 10/25/50GbE）和 X4542（最高 100GbE），基于定制低延迟 ASIC，支持 PCIe Gen5 和 CTPIO 直通发送，宣称延迟比前代 Solarflare 产品最多降低 40%。这也是 2025–2026 年主流软件交易网卡市场格局的一个很好的快照——AMD 称全球前十大交易所中有 9 家在使用 Solarflare。
 
+## Solarflare X4 的 STAC-N1 审计 {#stac-n1-x4}
+
+**来源：** [Supermicro/AMD，N1-20260926](https://docs.stacresearch.com/N1-20260926) · [Jabil/Intel，N1-20260801](https://docs.stacresearch.com/N1-20260801) · <span class="lvl lvl-i">进阶</span> · 2026 年秋
+
+两份经审计的主机到主机延迟测试，均使用 X4 网卡、Onload 和 RHEL 9.7。对 66 字节消息，Supermicro 系统（EPYC 9475F，10GbE）平均 1.03 µs、P99 1.18 µs；Jabil 系统（Xeon Gold 6558Q）平均 1.59 µs、P99 1.70 µs，它也是首个 100GbE、首个开启前向纠错的 STAC-N1 测试。两者链路速率不同，不要当作 AMD 与 Intel 的对比。完整对照以及这些数字未涵盖的内容，见本站[案例页](/zh/examples/#stac-n1)。
+
+## X4 的 Smart Data Cache Injection（AMD） {#x4-sdci}
+
+**来源：** [AMD 白皮书（PDF）](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/white-papers/x4-sdci-whitepaper.pdf) · <span class="lvl lvl-a">高级</span> · 厂商内容
+
+通常网卡把到达的数据包写入主内存，再由 CPU 取回。Smart Data Cache Injection（SDCI）让网卡把数据包直接放进 CPU 缓存，省去这一趟。在 AMD 的半程往返测试中（256 字节载荷），开启后 ef_vi 节省 46 ns，TCPDirect 节省 32 ns，Onload TCP 节省 73 ns。当整条路径只有约 600 ns 时，这很可观，但需要 CPU 与网卡同时支持。
+
 ## Performance Tuning for Mellanox Adapters（NVIDIA） {#mellanox-tuning}
 
 **来源：** [enterprise-support.nvidia.com](https://enterprise-support.nvidia.com/s/article/performance-tuning-for-mellanox-adapters) · <span class="lvl lvl-a">高级</span> · 持续维护，更新至 2025 年

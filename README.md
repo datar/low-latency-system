@@ -6,6 +6,7 @@ Please visit **[LowLatencySystem.com](https://lowlatencysystem.com)** for the si
 
 - A curated collection of resources for building low-latency (trading) systems, fully re-researched and rebuilt in **July 2026**.
 - **[The reference list](https://lowlatencysystem.com/)** — every reference has a plain-language summary and a difficulty level.
+- **[Real-World Examples](https://lowlatencysystem.com/examples/)** — published latency results from bare-metal server tests, exchanges and trading firms (added December 2026).
 - **[The Complete Guide](https://lowlatencysystem.com/guide/)** — one page organizing the whole topic, beginner to expert.
 - **[中文版](https://lowlatencysystem.com/zh/)** — the site is fully bilingual (English/中文).
 - **[Research notes](https://lowlatencysystem.com/research/)** and **[CHANGES.md](CHANGES.md)** document how the 2026 update was researched and what changed and why.

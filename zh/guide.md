@@ -9,7 +9,7 @@ nav: guide
 
 # 低延迟交易系统完全指南
 
-*一个页面，从入门到专家。更新于 2026 年 7 月。文中每项技术都链回[资源合集](/zh/)中的参考资料，供你深入研读。*
+*一个页面，从入门到专家。更新于 2026 年 12 月。文中每项技术都链回[资源合集](/zh/)中的参考资料，供你深入研读。*
 
 ## 目录
 {:.no_toc}
@@ -72,6 +72,8 @@ tick-to-trade 预算大致按以下顺序被消耗：
 | FPGA（CPU+FPGA 混合） | ~50–500 ns；纪录 13.9 ns | 需要硬件团队；主流竞争层级 |
 | ASIC / eFPGA | ~10–50 ns，确定性 | 仅限顶级公司；僵化且资本密集 |
 
+这些层级背后的实测结果——审计过的服务器、交易所与交易公司——见[真实案例](/zh/examples/)。
+
 ## 3. 第 1 级 — 先测量（没有商量余地的纪律） {#measure-first}
 
 所有专家级资料在操作顺序上达成一致：**测不了的东西就调不了**。在改动任何一个 BIOS 开关之前：
@@ -91,8 +93,9 @@ tick-to-trade 预算大致按以下顺序被消耗：
 **CPU 选型（2026 年）。** 延迟路径需要的是*少而快、缓存充裕的核心*，而不是又多又慢的核心：
 
 - **超频精品服务器**（Blackcore、Hypertec CIARA）是软件层级的顶配：液冷、体质筛选（binned）、全核约 5+ GHz 的超频 Xeon/Core 处理器，出厂自带调好的 BIOS 配置和烤机测试。超频的收益不止于主频：它还能降低内存延迟（约 34%）、缓存延迟（约 30%）和 PCIe 延迟。（HPE 旧的"Trade and Match"超频产品线已停产——这个细分市场转向了精品厂商。）
+- **AMD EPYC 9006 "Venice"**（Zen 6，2026 年 11 月起供货）是最新一代。[9686F](/zh/summaries/hardware/#epyc-9686f) 提供 96 核、最高 5.3 GHz、384 MB L3 和 PCIe 6.0。我们尚未找到公开的交易延迟测试，因此它前景看好，但有待验证。
 - **AMD EPYC 9005 F 系列**（如 9575F：64 核、5.0 GHz 加速频率、256 MB L3）是必须使用标准服务器时的指定高频 SKU；**EPYC 4004/4005 X3D** 型号把 3D V-Cache（128 MB L3）带入了廉价的单路平台——巨大的 L3 能让订单簿常驻缓存（L3 约 49 周期 vs DRAM 约 350 周期）。
-- **Intel Xeon 6** 的应对是 Latency Optimized Mode（把 mesh/uncore 频率保持在高位——[实测约 17% 提升](/zh/summaries/hardware/#phoronix-lom)）、Efficiency Latency Control，以及 SST-BF（让一部分核心以有保障的更高基础频率运行，供你的热点线程使用）。
+- **Intel Xeon 6** 的应对是 Latency Optimized Mode（把 mesh/uncore 频率保持在高位——[实测约 17% 提升](/zh/summaries/hardware/#phoronix-lom)）、Efficiency Latency Control，以及 SST-BF（让一部分核心以有保障的更高基础频率运行，供你的热点线程使用）。较新的 Xeon 6+ "Clearwater Forest"（2026 年 6 月）采用约 3.2 GHz 的能效核，追求的是密度而非延迟。
 - **拓扑比品牌重要**：Intel 的 mesh 即使跨 die 也能做到 50–80 ns 的核间延迟；AMD 在 CCX 内部约 8–25 ns，但跨 CCD 要 150–180 ns。用 c2clat 实测，并据此把相互通信的线程绑在一起。
 
 **已成定论的架构决策：**
@@ -111,7 +114,7 @@ tick-to-trade 预算大致按以下顺序被消耗：
 3. **消灭频率与睡眠状态切换。** 使用 performance governor；通过 `cpu_dma_latency` PM-QoS 限制 C-state（tuned 的延迟类配置文件会保持它打开）——从深度 C-state 唤醒要花数十微秒。
 4. **驯服内存。** 静态 hugepages（减少 TLB miss）、`mlockall()`（杜绝缺页）、关 swap、关透明大页、关自动 NUMA 均衡。当心 [TLB shootdown](/zh/summaries/linux-tuning/#tlb-shootdowns)：进程中任何线程的 `munmap`/`madvise` 都可能打断该进程的每一个核——预分配内存，热路径上永不释放。
 5. **对投机执行缓解措施做出决策。** 在物理上受保护的单租户交易主机上，`mitigations=off` 是标准做法（开启时历史上有 15–25% 的性能损失；较新的 CPU 在硬件层面修复了更多问题）。逐台主机做风险评估。
-6. **考虑 PREEMPT_RT。** 实时抢占**自 Linux 6.12（2024 年 11 月）起已进入主线**——不再需要树外补丁——`kernel-rt` 随标准版 RHEL 9/10 一同发布。注意 RT 优化的是*最坏情况*的调度延迟，有时以少量吞吐为代价；很多交易负载更偏好"调优后的标准内核 + 忙轮询"。Red Hat 的经验法则：标准内核调优就能拿到约 90% 的收益。
+6. **考虑 PREEMPT_RT。** 实时抢占**自 Linux 6.12（2024 年 11 月）起已进入主线**——不再需要树外补丁——`kernel-rt` 随标准版 RHEL 9/10 一同发布。如果你自行构建内核，7.3 是 [2026 年的长期支持版本](https://www.phoronix.com/news/Linux-7.3-LTS-Confirmed)，至少维护到 2028 年 10 月。注意 RT 优化的是*最坏情况*的调度延迟，有时以少量吞吐为代价；很多交易负载更偏好"调优后的标准内核 + 忙轮询"。Red Hat 的经验法则：标准内核调优就能拿到约 90% 的收益。
 7. **验证。** `rtla timerlat`/`osnoise`（内核 5.17+）、sysjitter、cyclictest——每次改动之后都要跑。
 
 ## 6. 第 4 级 — 网络路径 {#network}
@@ -126,7 +129,7 @@ tick-to-trade 预算大致按以下顺序被消耗：
 - **NVIDIA（Mellanox 血统）**：**XLIO** 取代了 VMA 做 socket 加速；[Rivermax + NEIO FastSockets](/zh/summaries/networking/#rivermax)（序列化约 0.25 µs）是 2025 年面向行情数据的方案；全自研数据通路则用 DPDK 的 mlx5 驱动。
 - **DPDK** 在你掌控整条包路径（行情处理器、网关）时仍是金标准。**AF_XDP** 是"够快、运维更简单"的中间路线；**io_uring** 对一般异步 I/O 有帮助，但不是 tick-to-trade 的工具。
 
-**网卡（2026 年）**：AMD Solarflare **X4**（2025 年 10 月，定制 ASIC、PCIe Gen5、CTPIO 直通发送）领跑软件交易细分市场；**X3522**/X2522 部署广泛；[Cisco Nexus SmartNIC（前 ExaNIC）](/zh/summaries/networking/#exanic)仍能做到 568 ns 的触发到响应，但已进入维护模式；NVIDIA ConnectX-7/8 常见于行情分发、抓包和 RoCE 后端。
+**网卡（2026 年）**：AMD Solarflare **X4**（2025 年 10 月，定制 ASIC、PCIe Gen5、CTPIO 直通发送）领跑软件交易细分市场，[经审计的主机到主机成绩](/zh/examples/#stac-n1)为平均 1.03 µs、P99 1.18 µs，并可在支持的 CPU 上[把数据包直接写入 CPU 缓存](/zh/summaries/networking/#x4-sdci)；**X3522**/X2522 部署广泛；[Cisco Nexus SmartNIC（前 ExaNIC）](/zh/summaries/networking/#exanic)仍能做到 568 ns 的触发到响应，但已进入维护模式；NVIDIA ConnectX-7/8 常见于行情分发、抓包和 RoCE 后端。
 
 **交换机**：自 Cisco 于 2023 年对前 Exablaze 的 Nexus 3550 产品线停售后，[Arista 7130](/zh/summaries/networking/#arista-7130) 独占超低延迟细分市场：layer-1 转发约 4 ns，MetaMux FPGA 复用约 39 ns，MetaWatch 分光镜像带亚纳秒时间戳。常规超低延迟交换机（约 150–250 ns）用于汇聚层。
 
@@ -168,7 +171,18 @@ tick-to-trade 预算大致按以下顺序被消耗：
 - **亚纳秒级**：[White Rabbit](/zh/summaries/timing/#white-rabbit)——CERN 的技术，现已成为 PTP High Accuracy profile——由 [Deutsche Börse 作为托管服务提供](/zh/summaries/timing/#eurex-wr)：你直接同步到交易所自己的时钟。
 - **机箱之内**：借助 invariant TSC 和 [rdtsc 方法论](/zh/summaries/timing/#rdtsc-paper)实现时钟周期级精确计时。
 
-## 10. 成长路线图：入门 → 专家 {#roadmap}
+## 10. 真实系统能做到多快 {#real-world}
+
+用公开的结果来检验你的目标。四个值得记住的数字：
+
+- **一台调优过的现成服务器**，在两台主机之间传递一条小消息[平均 1.03 µs，P99 1.18 µs](/zh/examples/#stac-n1)，不含任何交易逻辑。
+- **Eurex 上最快的公司**反应时间为 [2.787 µs](/zh/examples/#eurex)，在交易所侧测量，包含其托管网络。约有十家与之相差不超过约 43 ns。
+- **延迟在 10–100 µs 的交易所**是正常且体面的水平：[NYSE Pillar 约 26 µs](/zh/examples/#nyse)，[EDX Markets 73 µs](/zh/examples/#edx)。
+- **公有云**即使使用内核旁路，服务器之间也要[几十微秒](/zh/examples/#aws)。
+
+[案例页](/zh/examples/)收录了完整数据、各数字的测量方，以及[延迟目标与方案对照表](/zh/examples/#choosing)。
+
+## 11. 成长路线图：入门 → 专家 {#roadmap}
 
 **阶段 0 — 打基础（数周）。** 理解业务领域和机器。读 [tick-to-trade](/zh/summaries/networking/#tick-to-trade)；看 [Godbolt 讲 CPU](/zh/summaries/software/#godbolt-cpu) 和 [Doumler 的两部曲](/zh/summaries/software/#doumler)；学习[内核网络路径](/zh/summaries/networking/#cubrid)。交付物：你能讲清一微秒都花在了哪里。
 

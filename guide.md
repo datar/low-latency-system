@@ -8,7 +8,7 @@ nav: guide
 
 # The Complete Guide to Low-Latency Trading Systems
 
-*One page, beginner to expert. Updated July 2026. Every technique here links back to a reference in the [collection](/) where you can go deeper.*
+*One page, beginner to expert. Updated December 2026. Every technique here links back to a reference in the [collection](/) where you can go deeper.*
 
 ## Contents
 {:.no_toc}
@@ -71,6 +71,8 @@ Each of the following sections attacks one layer of this budget. The expert insi
 | FPGA (hybrid CPU+FPGA) | ~50–500 ns; record 13.9 ns | Hardware team required; the mainstream competitive tier |
 | ASIC / eFPGA | ~10–50 ns deterministic | Top-tier firms only; rigid, capital-intensive |
 
+For measured results behind these tiers — audited servers, exchanges and trading firms — see [Real-World Examples](/examples/).
+
 ## 3. Level 1 — Measure first (the non-negotiable discipline) {#measure-first}
 
 Every expert source agrees on the order of operations: **you cannot tune what you cannot measure**. Before changing a single BIOS flag:
@@ -90,8 +92,9 @@ A useful habit from the practitioners' guides: change one thing at a time, and k
 **CPU choice (2026).** The latency path wants *few, fast, cache-rich cores*, not many slow ones:
 
 - **Overclocked boutique servers** (Blackcore, Hypertec CIARA) are the top software tier: liquid-cooled, binned, overclocked Xeon/Core parts at ~5+ GHz all-core, with pre-tuned BIOS profiles and burn-in. Overclocking helps more than clocks: it cuts RAM latency (~34%), cache latency (~30%) and PCIe latency. (HPE's old "Trade and Match" overclocked line is discontinued — this niche went boutique.)
+- **AMD EPYC 9006 "Venice"** (Zen 6, available since November 2026) is the newest generation. The [9686F](/summaries/hardware/#epyc-9686f) offers 96 cores at up to 5.3 GHz, 384 MB of L3 and PCIe 6.0. We have found no published trading-latency tests yet, so treat it as promising rather than proven.
 - **AMD EPYC 9005 F-series** (e.g. 9575F: 64 cores, 5.0 GHz boost, 256 MB L3) is the designated high-frequency server SKU where standard iron is required; **EPYC 4004/4005 X3D** parts bring 3D V-Cache (128 MB L3) to cheap single-socket builds — huge L3 keeps the order book cache-resident (~49-cycle L3 vs ~350-cycle DRAM).
-- **Intel Xeon 6** counters with Latency Optimized Mode (holds mesh/uncore frequency high — [~17% measured gain](/summaries/hardware/#phoronix-lom)), Efficiency Latency Control, and SST-BF (a subset of cores at guaranteed higher base frequency for your hot threads).
+- **Intel Xeon 6** counters with Latency Optimized Mode (holds mesh/uncore frequency high — [~17% measured gain](/summaries/hardware/#phoronix-lom)), Efficiency Latency Control, and SST-BF (a subset of cores at guaranteed higher base frequency for your hot threads). The newer Xeon 6+ "Clearwater Forest" (June 2026) uses efficiency cores at about 3.2 GHz and targets density, not latency.
 - **Topology beats brand**: Intel's mesh gives 50–80 ns core-to-core even across dies; AMD is ~8–25 ns inside a CCX but 150–180 ns across CCDs. Measure with c2clat and pin communicating threads accordingly.
 
 **Settled architecture decisions:**
@@ -110,7 +113,7 @@ The goal: give your hot threads **dedicated, undisturbed cores**. Modern Linux c
 3. **Kill frequency and sleep-state transitions.** Performance governor; limit C-states via `cpu_dma_latency` PM-QoS (tuned's latency profiles hold it open) — waking from a deep C-state costs tens of microseconds.
 4. **Tame memory.** Static hugepages (fewer TLB misses), `mlockall()` (no page faults), swap off, transparent hugepages off, automatic NUMA balancing off. Beware [TLB shootdowns](/summaries/linux-tuning/#tlb-shootdowns): `munmap`/`madvise` from any thread can interrupt every core in the process — preallocate and never free on the hot path.
 5. **Decide on speculative-execution mitigations.** `mitigations=off` is standard on physically-secured, single-tenant trading hosts (historically 15–25% penalty when on; newer CPUs fix more in hardware). Do the risk assessment per host.
-6. **Consider PREEMPT_RT.** Real-time preemption is **in mainline Linux since 6.12 (Nov 2024)** — no more out-of-tree patches — and `kernel-rt` ships with standard RHEL 9/10. Note RT optimizes *worst-case* scheduling latency, sometimes at a small throughput cost; many trading loads prefer a tuned standard kernel plus busy-polling. Red Hat's rule of thumb: standard-kernel tuning gets ~90% of the win.
+6. **Consider PREEMPT_RT.** Real-time preemption is **in mainline Linux since 6.12 (Nov 2024)** — no more out-of-tree patches — and `kernel-rt` ships with standard RHEL 9/10. If you build your own kernels, 7.3 is the [2026 long-term release](https://www.phoronix.com/news/Linux-7.3-LTS-Confirmed), maintained until at least October 2028. Note RT optimizes *worst-case* scheduling latency, sometimes at a small throughput cost; many trading loads prefer a tuned standard kernel plus busy-polling. Red Hat's rule of thumb: standard-kernel tuning gets ~90% of the win.
 7. **Verify.** `rtla timerlat`/`osnoise` (kernel 5.17+), sysjitter, cyclictest — after every change.
 
 ## 6. Level 4 — The network path {#network}
@@ -125,7 +128,7 @@ The goal: give your hot threads **dedicated, undisturbed cores**. Modern Linux c
 - **NVIDIA (Mellanox heritage)**: **XLIO** replaced VMA for socket acceleration; [Rivermax + NEIO FastSockets](/summaries/networking/#rivermax) (~0.25 µs serialization) is the 2025 market-data pitch; DPDK's mlx5 driver for full-custom datapaths.
 - **DPDK** remains the gold standard when you own the entire packet path (feed handlers, gateways). **AF_XDP** is the "fast enough, operationally simpler" middle path; **io_uring** helps async I/O generally but is not a tick-to-trade tool.
 
-**NICs (2026)**: AMD Solarflare **X4** (Oct 2025, custom ASIC, PCIe Gen5, CTPIO cut-through TX) leads the software-trading segment; **X3522**/X2522 widely deployed; [Cisco Nexus SmartNIC (ex-ExaNIC)](/summaries/networking/#exanic) still delivers 568 ns trigger-to-response but is in maintenance mode; NVIDIA ConnectX-7/8 common for market-data fan-out, capture and RoCE backends.
+**NICs (2026)**: AMD Solarflare **X4** (Oct 2025, custom ASIC, PCIe Gen5, CTPIO cut-through TX) leads the software-trading segment, with [audited host-to-host results](/examples/#stac-n1) of 1.03 µs mean and 1.18 µs P99, and can [write packets straight into the CPU cache](/summaries/networking/#x4-sdci) on supporting CPUs; **X3522**/X2522 widely deployed; [Cisco Nexus SmartNIC (ex-ExaNIC)](/summaries/networking/#exanic) still delivers 568 ns trigger-to-response but is in maintenance mode; NVIDIA ConnectX-7/8 common for market-data fan-out, capture and RoCE backends.
 
 **Switches**: [Arista 7130](/summaries/networking/#arista-7130) owns the ultra-low-latency segment since Cisco end-of-saled the ex-Exablaze Nexus 3550 line (2023): layer-1 forwarding ~4 ns, MetaMux FPGA multiplexing ~39 ns, MetaWatch tapping with sub-ns timestamps. Conventional ULL switches (~150–250 ns) serve aggregation tiers.
 
@@ -167,7 +170,18 @@ You cannot measure — or legally operate — a trading system without serious c
 - **Sub-nanosecond**: [White Rabbit](/summaries/timing/#white-rabbit) — CERN technology, now the PTP High Accuracy profile — is offered by [Deutsche Börse as a co-location service](/summaries/timing/#eurex-wr): you sync to the exchange's own clock.
 - **Inside the box**: cycle-accurate timing via invariant TSC and the [rdtsc methodology](/summaries/timing/#rdtsc-paper).
 
-## 10. The roadmap: beginner → expert {#roadmap}
+## 10. What real systems achieve {#real-world}
+
+Use published results to check your targets. Four worth remembering:
+
+- **A tuned, off-the-shelf server** passes a small message between two hosts in [1.03 µs on average and 1.18 µs at P99](/examples/#stac-n1), before any trading logic.
+- **The fastest firms at Eurex** respond in [2.787 µs](/examples/#eurex), measured at the exchange and including its co-location network. About ten were within some 43 ns of that.
+- **A well-built exchange in the 10–100 µs range** is a normal, respectable result: [NYSE Pillar at ~26 µs](/examples/#nyse), [EDX Markets at 73 µs](/examples/#edx).
+- **Public cloud** adds [tens of microseconds](/examples/#aws) between servers, even with kernel bypass.
+
+The [examples page](/examples/) has the full set, who measured each one, and a table matching [latency targets to solutions](/examples/#choosing).
+
+## 11. The roadmap: beginner → expert {#roadmap}
 
 **Stage 0 — Foundations (weeks).** Understand the domain and the machine. Read [tick-to-trade](/summaries/networking/#tick-to-trade); watch [Godbolt on CPUs](/summaries/software/#godbolt-cpu) and [Doumler's two-parter](/summaries/software/#doumler); learn the [kernel network path](/summaries/networking/#cubrid). Deliverable: you can explain where a microsecond goes.
 

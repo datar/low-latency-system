@@ -16,7 +16,7 @@ nav: home
 
 **Source:** [docs.stacresearch.com](https://docs.stacresearch.com/) · current record: [AMD240422](https://docs.stacresearch.com/news/AMD240422) · <span class="lvl lvl-i">intermediate</span> · ongoing (STAC acquired by ISG, 2020)
 
-The industry's audited benchmark authority for trading technology: STAC-T0 measures tick-to-trade network-stack round trip (current record 13.9 ns, Exegy/AMD 2024), STAC-N1 measures host network stacks under market-data workloads, and STAC-TS covers timestamping/clock-sync compliance tooling for MiFID II. Reports disclose full hardware/software configurations, which makes them valuable tuning references even if you never run the benchmarks. Free registration required; the old `stacresearch.com/SFC170206` link this site carried now lives at `docs.stacresearch.com/SFC170206`.
+The industry's audited benchmark authority for trading technology: STAC-T0 measures tick-to-trade network-stack round trip (current record 13.9 ns, Exegy/AMD 2024), STAC-N1 measures host network stacks under market-data workloads ([2026 results](/examples/#stac-n1): 1.03 µs mean), and STAC-TS covers timestamping/clock-sync compliance tooling for MiFID II. Reports disclose full hardware/software configurations, which makes them valuable tuning references even if you never run the benchmarks. Free registration required; the old `stacresearch.com/SFC170206` link this site carried now lives at `docs.stacresearch.com/SFC170206`.
 
 ## cns-sysjitter — Measure OS-induced Jitter {#sysjitter}
 

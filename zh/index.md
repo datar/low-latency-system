@@ -13,7 +13,7 @@ translation: /
 
 > **初次接触这个领域？** 请先读 **[完整指南](/zh/guide/)**——用一个页面把整个主题从入门到专家梳理清楚：延迟是什么、纳秒都花在了哪里、每项技术分别能换来多少收益。
 
-*内容已于 2026 年 7 月全面更新。本次更新背后的调研——逐一核查每个链接、替换失效链接、补充最新的前沿参考——记录在[研究笔记](/research/)（英文）中。*
+*2026 年 12 月更新：新增[真实案例](#examples)，并补充 EPYC 9006、Solarflare X4 与 Linux 7.3 的最新进展。整个合集于 2026 年 7 月重建并逐一核查链接，详见[研究笔记](/research/)（英文）。*
 
 ## 从这里开始 {#start-here}
 
@@ -22,7 +22,26 @@ translation: /
 - [What Every Programmer Should Know about How CPUs Work — Matt Godbolt](https://www.youtube.com/watch?v=-HNpim5x-IE) [摘要](/zh/summaries/software/#godbolt-cpu){:.sum} <span class="lvl lvl-b">入门</span> — 目前最好的 43 分钟"机械同情（mechanical sympathy）"入门讲座。
 - [What is Low Latency C++? — Timur Doumler（共 2 部分）](https://www.youtube.com/watch?v=EzmNeAhWqVs) [摘要](/zh/summaries/software/#doumler){:.sum} <span class="lvl lvl-i">进阶</span> — 对整个主题最好的结构化教学式讲解。
 
+## 真实案例与基准数据 {#examples}
+
+真实系统能做到多快？以下是来自审计测试、交易所、交易公司和云上交易场所的公开结果。各行测量的路径不同，只宜比较数量级。**[查看全部案例及其启示 →](/zh/examples/)**
+
+| 案例 | 公开的延迟 | 证据 |
+|---|---|---|
+| [FPGA 纪录：Exegy + AMD](/zh/examples/#stac-t0) | 最小 13.9 ns，仅网络收发 | 审计，2024 |
+| [超频服务器 + FPGA：Orthogone、Blackcore](/zh/examples/#overclocked) | TCP/IP 往返 699 ns | 厂商 |
+| [裸机服务器：Supermicro、EPYC 9475F、Solarflare X4](/zh/examples/#stac-n1) | 主机到主机平均 1.03 µs，P99 1.18 µs | 审计，2026 |
+| [裸机服务器：Jabil、Xeon 6558Q、100GbE](/zh/examples/#stac-n1) | 主机到主机平均 1.59 µs，P99 1.70 µs | 审计，2026 |
+| [Eurex 上最快的交易公司](/zh/examples/#eurex) | 从行情到订单 2.787 µs | 交易所，2026 |
+| [Jane Street 自建交易所 JX](/zh/examples/#jane-street) | 单个组件个位数 µs | 公司 |
+| [NYSE Pillar](/zh/examples/#nyse) | 下单往返约 26 µs（二进制协议） | 交易所，2019 |
+| [加密货币交易所 EDX Markets](/zh/examples/#edx) | 往返中位数 73 µs | 厂商案例 |
+
+另有：[Hudson River Trading 谈大页内存](/zh/examples/#hrt)、[Optiver 的 FPGA 实践](/zh/examples/#optiver)、[LMAX 的 Java 调优](/zh/examples/#lmax)、[AWS 裸机与虚拟机对比](/zh/examples/#aws)，以及[不同延迟目标适合什么方案](/zh/examples/#choosing)。
+
 ## Linux 操作系统调优 {#linux-os-tuning}
+
+*内核现状（2026 年 12 月）：**Linux 7.3** 是今年的[长期支持版本](https://www.phoronix.com/news/Linux-7.3-LTS-Confirmed)，至少维护到 2028 年 10 月；[7.4](https://lwn.net/Articles/1115143/) 已于 12 月 20 日发布。*
 
 - [Monitoring and Managing System Status and Performance (RHEL 9)](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html-single/monitoring_and_managing_system_status_and_performance/index) [摘要](/zh/summaries/linux-tuning/#rhel-perf){:.sum} <span class="lvl lvl-b">入门</span> — 已退役的 RHEL 7 性能调优指南的现代继任者。
 - [Optimizing RHEL for Real Time for Low Latency Operation](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux_for_real_time/9/html-single/optimizing_rhel_9_for_real_time_for_low_latency_operation/index) [摘要](/zh/summaries/linux-tuning/#rhel-rt){:.sum} <span class="lvl lvl-i">进阶</span> — Red Hat 权威的低延迟指南；自 RHEL 9 起，实时内核已随标准版 RHEL 一同提供。
@@ -39,8 +58,11 @@ translation: /
 
 ## 服务器硬件与 CPU {#server-hardware--cpus}
 
-自本站上次更新以来，格局已经改变：HPE 停产了其超频的"Trade and Match"服务器系列，精品厂商（Blackcore、Hypertec CIARA）如今占据了这个细分市场。在主流阵营，AMD EPYC 9005 F 系列（如 9575F）、带 3D V-Cache 的 EPYC 4004/4005 X3D 型号，以及配备 Latency Optimized Mode 的 Intel Xeon 6 是当前的选择。单路（single-socket）已是延迟路径上的定论架构，而核间延迟（core-to-core latency）如今已是选择 CPU 时的一等指标。
+最新的选择是 AMD 的 **EPYC 9006 "Venice"**（Zen 6），2026 年 11 月起供货。其中 96 核的 9686F 可达 5.3 GHz，但我们尚未找到它在交易延迟方面的测试结果；2026 年的审计成绩使用的是 [EPYC 9005 与第五代 Xeon](/zh/examples/#stac-n1)。Intel 2026 年发布的 Xeon 6+ "Clearwater Forest" 采用能效核，并非面向此类工作负载。
 
+与 2018 年相比，整体格局也已改变：HPE 停产了其超频的"Trade and Match"服务器系列，精品厂商（Blackcore、Hypertec CIARA）如今占据了这个细分市场。在主流阵营，AMD EPYC 9005 F 系列（如 9575F）、带 3D V-Cache 的 EPYC 4004/4005 X3D 型号，以及配备 Latency Optimized Mode 的 Intel Xeon 6 是成熟的选择。单路（single-socket）已是延迟路径上的定论架构，而核间延迟（core-to-core latency）如今已是选择 CPU 时的一等指标。
+
+- [AMD EPYC 9686F 评测 (Phoronix)](https://www.phoronix.com/review/amd-epyc-9686f) [摘要](/zh/summaries/hardware/#epyc-9686f){:.sum} <span class="lvl lvl-i">进阶</span> — 新一代 EPYC 9006 中的高频型号（2026 年 11 月）。
 - [AMD EPYC 9005 BIOS & Workload Tuning Guide](https://docs.amd.com/v/u/en-US/58467_amd-epyc-9005-tg-bios-and-workload) [摘要](/zh/summaries/hardware/#amd-9005-tuning){:.sum} <span class="lvl lvl-a">高级</span> — 当前 AMD 服务器调优的权威文档（rev 2.2，2026 年 6 月）。
 - [Dell PowerEdge 16G BIOS Tuning — Low Latency](https://infohub.delltechnologies.com/en-us/l/poweredge-bios-performance-and-workload-tuning-guide-for-16g/low-latency-17/) [摘要](/zh/summaries/hardware/#dell-16g){:.sum} <span class="lvl lvl-i">进阶</span> — 取代了 Dell 那份已失效的 2010 年低延迟白皮书。
 - [Configuring HPE ProLiant Servers for Low-Latency Applications](https://www.hpe.com/psnow/doc/c01804533) [摘要](/zh/summaries/hardware/#hpe-low-latency){:.sum} <span class="lvl lvl-i">进阶</span> — HPE 长期维护的白皮书搬到了新地址，已更新至 Gen11。
@@ -77,6 +99,8 @@ translation: /
 ### 网卡
 
 - [AMD Solarflare X4 发布](https://www.amd.com/en/blogs/2025/new-amd-solarflare-x4-low-latency-ethernet-adapter-set.html) [摘要](/zh/summaries/networking/#solarflare-x4){:.sum} <span class="lvl lvl-b">入门</span> — 当前的旗舰交易网卡家族（2025 年 10 月）。
+- [Solarflare X4 的 STAC-N1 审计](https://docs.stacresearch.com/N1-20260926) [摘要](/zh/summaries/networking/#stac-n1-x4){:.sum} <span class="lvl lvl-i">进阶</span> — X4 的首批审计成绩（2026 年秋）：主机到主机平均 1.03 µs。
+- [X4 的 Smart Data Cache Injection (AMD, PDF)](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/white-papers/x4-sdci-whitepaper.pdf) [摘要](/zh/summaries/networking/#x4-sdci){:.sum} <span class="lvl lvl-a">高级</span> — 网卡把数据包直接写入 CPU 缓存。
 - [Performance Tuning for Mellanox Adapters (NVIDIA)](https://enterprise-support.nvidia.com/s/article/performance-tuning-for-mellanox-adapters) [摘要](/zh/summaries/networking/#mellanox-tuning){:.sum} <span class="lvl lvl-a">高级</span> — 经典 Mellanox 调优 PDF 的继任文档。
 - [Cisco Nexus SmartNIC（前 ExaNIC）](https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/nexus-smartnic/datasheet-c78-743827.html) [摘要](/zh/summaries/networking/#exanic){:.sum} <span class="lvl lvl-i">进阶</span> — 568 ns 的触发到响应（trigger-to-response）；现已进入维护模式。
 
@@ -92,7 +116,7 @@ translation: /
 ## FPGA 与硬件加速 {#fpga--hardware-acceleration}
 
 - [AMD Alveo UL3524 产品简介 (PDF)](https://www.xilinx.com/content/dam/xilinx/publications/product-briefs/2233051_Product_Brief_UL3524_Alveo_Accelerator_Card.pdf) [摘要](/zh/summaries/fpga/#ul3524){:.sum} <span class="lvl lvl-i">进阶</span> — 第一款专为交易打造的 FPGA 卡：<3 ns 收发器。
-- [Exegy + AMD：13.9 ns 的 STAC-T0 纪录](https://www.exegy.com/exegy-amd-new-record/) [摘要](/zh/summaries/fpga/#stac-t0-record){:.sum} <span class="lvl lvl-i">进阶</span> — 2024 年的 tick-to-trade 世界纪录。
+- [Exegy + AMD：13.9 ns 的 STAC-T0 纪录](https://www.exegy.com/exegy-amd-new-record/) [摘要](/zh/summaries/fpga/#stac-t0-record){:.sum} <span class="lvl lvl-i">进阶</span> — 2024 年的 tick-to-trade 世界纪录；截至 2026 年 12 月未找到更新的成绩。
 - [Where next for ultra-low latency trading? (A-Team)](https://a-teaminsight.com/blog/as-the-latest-fpga-technology-from-amd-sets-the-gold-standard-where-next-for-ultra-low-latency-trading/) [摘要](/zh/summaries/fpga/#ateam-fpga){:.sum} <span class="lvl lvl-b">入门</span> — 从战略视角比较软件、FPGA 与 ASIC。
 - [Orthogone — HFT FPGA 工程](https://orthogone.com/industries/high-frequency-trading-finance/) [摘要](/zh/summaries/fpga/#orthogone){:.sum} <span class="lvl lvl-i">进阶</span> — 一套现代 FPGA 交易栈，附真实延迟数字。
 - [FPGA trading with Nasdaq ITCH & OUCH (Design Gateway)](https://dgway.com/blog_E/2025/12/18/ultra-low-latency-fpga-trading-with-nasdaq-developed-itch-ouch/) [摘要](/zh/summaries/fpga/#dgway-itch-ouch){:.sum} <span class="lvl lvl-i">进阶</span> — 一条全硬件的 tick-to-trade 流水线，逐个协议讲解。

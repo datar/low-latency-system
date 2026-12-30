@@ -11,7 +11,7 @@ A curated collection of resources for building **low-latency systems**, with a f
 
 > **New here?** Read **[The Complete Guide](/guide/)** — a single page that organizes this whole topic from beginner to expert: what latency is, where the nanoseconds go, and which techniques buy what.
 
-*Content fully refreshed in July 2026. The research behind the update — every link checked, dead links replaced, new state-of-the-art references added — is documented in the [research notes](/research/).*
+*Updated December 2026: new [real-world examples](#examples), plus the EPYC 9006, Solarflare X4 and Linux 7.3 developments. The full collection was rebuilt and every link checked in July 2026; see the [research notes](/research/).*
 
 ## Start Here {#start-here}
 
@@ -20,7 +20,26 @@ A curated collection of resources for building **low-latency systems**, with a f
 - [What Every Programmer Should Know about How CPUs Work — Matt Godbolt](https://www.youtube.com/watch?v=-HNpim5x-IE) [summary](/summaries/software/#godbolt-cpu){:.sum} <span class="lvl lvl-b">beginner</span> — the best current 43-minute "mechanical sympathy" primer.
 - [What is Low Latency C++? — Timur Doumler (2 parts)](https://www.youtube.com/watch?v=EzmNeAhWqVs) [summary](/summaries/software/#doumler){:.sum} <span class="lvl lvl-i">intermediate</span> — the best structured pedagogical treatment of the whole topic.
 
+## Real-World Examples & Benchmarks {#examples}
+
+What do real systems achieve? These are published results from audited server tests, exchanges, trading firms and cloud venues. Each row measures a different path, so compare orders of magnitude only. **[See all examples, with what each one teaches →](/examples/)**
+
+| Example | Published latency | Evidence |
+|---|---|---|
+| [FPGA record: Exegy + AMD](/examples/#stac-t0) | 13.9 ns minimum, network I/O only | Audited, 2024 |
+| [Overclocked server + FPGA: Orthogone, Blackcore](/examples/#overclocked) | 699 ns TCP/IP round trip | Vendor |
+| [Bare-metal server: Supermicro, EPYC 9475F, Solarflare X4](/examples/#stac-n1) | 1.03 µs mean, 1.18 µs P99, host to host | Audited, 2026 |
+| [Bare-metal server: Jabil, Xeon 6558Q, 100GbE](/examples/#stac-n1) | 1.59 µs mean, 1.70 µs P99, host to host | Audited, 2026 |
+| [Fastest trading firms at Eurex](/examples/#eurex) | 2.787 µs from market data to order | Exchange, 2026 |
+| [Jane Street's own exchange, JX](/examples/#jane-street) | Single-digit µs per component | Firm |
+| [NYSE Pillar](/examples/#nyse) | ~26 µs order round trip (binary) | Exchange, 2019 |
+| [EDX Markets, crypto exchange](/examples/#edx) | 73 µs median round trip | Vendor case study |
+
+Also covered: [Hudson River Trading on huge pages](/examples/#hrt), [Optiver's FPGA practice](/examples/#optiver), [LMAX's Java tuning](/examples/#lmax), [AWS bare metal versus virtual machines](/examples/#aws), and [which solution fits which latency target](/examples/#choosing).
+
 ## Linux OS Tuning {#linux-os-tuning}
+
+*Kernel status, December 2026: **Linux 7.3** is this year's [long-term support release](https://www.phoronix.com/news/Linux-7.3-LTS-Confirmed), maintained until at least October 2028; [7.4](https://lwn.net/Articles/1115143/) followed on December 20.*
 
 - [Monitoring and Managing System Status and Performance (RHEL 9)](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html-single/monitoring_and_managing_system_status_and_performance/index) [summary](/summaries/linux-tuning/#rhel-perf){:.sum} <span class="lvl lvl-b">beginner</span> — the modern successor to the retired RHEL 7 Performance Tuning Guide.
 - [Optimizing RHEL for Real Time for Low Latency Operation](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux_for_real_time/9/html-single/optimizing_rhel_9_for_real_time_for_low_latency_operation/index) [summary](/summaries/linux-tuning/#rhel-rt){:.sum} <span class="lvl lvl-i">intermediate</span> — Red Hat's canonical low-latency guide; since RHEL 9 the real-time kernel is included with standard RHEL.
@@ -37,8 +56,11 @@ A curated collection of resources for building **low-latency systems**, with a f
 
 ## Server Hardware & CPUs {#server-hardware--cpus}
 
-Since this site's last update, the landscape changed: HPE retired its overclocked "Trade and Match" servers, and boutique vendors (Blackcore, Hypertec CIARA) now own that niche. On the mainstream side, AMD EPYC 9005 F-series (e.g. 9575F), EPYC 4004/4005 X3D parts with 3D V-Cache, and Intel Xeon 6 with Latency Optimized Mode are the current choices. Single-socket is the settled architecture for the latency path, and core-to-core latency is now a first-class CPU selection metric.
+The newest option is AMD's **EPYC 9006 "Venice"** (Zen 6), available since November 2026. Its 96-core 9686F reaches 5.3 GHz, but we have found no trading-latency results for it yet; the audited 2026 results use [EPYC 9005 and 5th-gen Xeon](/examples/#stac-n1). Intel's 2026 launch, Xeon 6+ "Clearwater Forest", uses efficiency cores and is not aimed at this work.
 
+The wider landscape has also changed since 2018: HPE retired its overclocked "Trade and Match" servers, and boutique vendors (Blackcore, Hypertec CIARA) now own that niche. On the mainstream side, AMD EPYC 9005 F-series (e.g. 9575F), EPYC 4004/4005 X3D parts with 3D V-Cache, and Intel Xeon 6 with Latency Optimized Mode are the established choices. Single-socket is the settled architecture for the latency path, and core-to-core latency is now a first-class CPU selection metric.
+
+- [AMD EPYC 9686F review (Phoronix)](https://www.phoronix.com/review/amd-epyc-9686f) [summary](/summaries/hardware/#epyc-9686f){:.sum} <span class="lvl lvl-i">intermediate</span> — the high-frequency part of the new EPYC 9006 generation (Nov 2026).
 - [AMD EPYC 9005 BIOS & Workload Tuning Guide](https://docs.amd.com/v/u/en-US/58467_amd-epyc-9005-tg-bios-and-workload) [summary](/summaries/hardware/#amd-9005-tuning){:.sum} <span class="lvl lvl-a">advanced</span> — the current canonical AMD server tuning document (rev 2.2, June 2026).
 - [Dell PowerEdge 16G BIOS Tuning — Low Latency](https://infohub.delltechnologies.com/en-us/l/poweredge-bios-performance-and-workload-tuning-guide-for-16g/low-latency-17/) [summary](/summaries/hardware/#dell-16g){:.sum} <span class="lvl lvl-i">intermediate</span> — replaces Dell's dead 2010 low-latency whitepaper.
 - [Configuring HPE ProLiant Servers for Low-Latency Applications](https://www.hpe.com/psnow/doc/c01804533) [summary](/summaries/hardware/#hpe-low-latency){:.sum} <span class="lvl lvl-i">intermediate</span> — the long-running HPE whitepaper at its new home, updated through Gen11.
@@ -75,6 +97,8 @@ The vendor map was redrawn: Solarflare → Xilinx → **AMD** (X4-series NICs, O
 ### NICs
 
 - [AMD Solarflare X4 launch](https://www.amd.com/en/blogs/2025/new-amd-solarflare-x4-low-latency-ethernet-adapter-set.html) [summary](/summaries/networking/#solarflare-x4){:.sum} <span class="lvl lvl-b">beginner</span> — the current flagship trading NIC family (Oct 2025).
+- [STAC-N1 audits of the Solarflare X4](https://docs.stacresearch.com/N1-20260926) [summary](/summaries/networking/#stac-n1-x4){:.sum} <span class="lvl lvl-i">intermediate</span> — the first audited X4 results (autumn 2026): 1.03 µs mean, host to host.
+- [Smart Data Cache Injection with X4 (AMD, PDF)](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/white-papers/x4-sdci-whitepaper.pdf) [summary](/summaries/networking/#x4-sdci){:.sum} <span class="lvl lvl-a">advanced</span> — the network card writes packets straight into the CPU cache.
 - [Performance Tuning for Mellanox Adapters (NVIDIA)](https://enterprise-support.nvidia.com/s/article/performance-tuning-for-mellanox-adapters) [summary](/summaries/networking/#mellanox-tuning){:.sum} <span class="lvl lvl-a">advanced</span> — successor to the classic Mellanox tuning PDF.
 - [Cisco Nexus SmartNIC (ex-ExaNIC)](https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/nexus-smartnic/datasheet-c78-743827.html) [summary](/summaries/networking/#exanic){:.sum} <span class="lvl lvl-i">intermediate</span> — 568 ns trigger-to-response; now in maintenance mode.
 
@@ -90,7 +114,7 @@ The vendor map was redrawn: Solarflare → Xilinx → **AMD** (X4-series NICs, O
 ## FPGA & Hardware Acceleration {#fpga--hardware-acceleration}
 
 - [AMD Alveo UL3524 product brief (PDF)](https://www.xilinx.com/content/dam/xilinx/publications/product-briefs/2233051_Product_Brief_UL3524_Alveo_Accelerator_Card.pdf) [summary](/summaries/fpga/#ul3524){:.sum} <span class="lvl lvl-i">intermediate</span> — the first FPGA card purpose-built for trading: <3 ns transceivers.
-- [Exegy + AMD: the 13.9 ns STAC-T0 record](https://www.exegy.com/exegy-amd-new-record/) [summary](/summaries/fpga/#stac-t0-record){:.sum} <span class="lvl lvl-i">intermediate</span> — the 2024 tick-to-trade world record.
+- [Exegy + AMD: the 13.9 ns STAC-T0 record](https://www.exegy.com/exegy-amd-new-record/) [summary](/summaries/fpga/#stac-t0-record){:.sum} <span class="lvl lvl-i">intermediate</span> — the 2024 tick-to-trade world record; we found nothing newer as of December 2026.
 - [Where next for ultra-low latency trading? (A-Team)](https://a-teaminsight.com/blog/as-the-latest-fpga-technology-from-amd-sets-the-gold-standard-where-next-for-ultra-low-latency-trading/) [summary](/summaries/fpga/#ateam-fpga){:.sum} <span class="lvl lvl-b">beginner</span> — software vs FPGA vs ASIC, strategically framed.
 - [Orthogone — HFT FPGA engineering](https://orthogone.com/industries/high-frequency-trading-finance/) [summary](/summaries/fpga/#orthogone){:.sum} <span class="lvl lvl-i">intermediate</span> — a modern FPGA trading stack with real latency numbers.
 - [FPGA trading with Nasdaq ITCH & OUCH (Design Gateway)](https://dgway.com/blog_E/2025/12/18/ultra-low-latency-fpga-trading-with-nasdaq-developed-itch-ouch/) [summary](/summaries/fpga/#dgway-itch-ouch){:.sum} <span class="lvl lvl-i">intermediate</span> — an all-hardware tick-to-trade pipeline, protocol by protocol.

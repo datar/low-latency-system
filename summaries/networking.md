@@ -30,6 +30,18 @@ OpenOnload — the user-level network stack that accelerates unmodified BSD-sock
 
 AMD's launch post for the current flagship trading NIC family: the X4522 (2× 10/25/50GbE) and X4542 (up to 100GbE), built on a custom low-latency ASIC with PCIe Gen5 and CTPIO cut-through transmit, claiming up to 40% lower latency than prior Solarflare generations. A good snapshot of where the mainstream software-trading NIC market stands in 2025–2026 — AMD cites 9 of the top 10 global exchanges as Solarflare users.
 
+## STAC-N1 Audits of the Solarflare X4 {#stac-n1-x4}
+
+**Source:** [Supermicro/AMD, N1-20260926](https://docs.stacresearch.com/N1-20260926) · [Jabil/Intel, N1-20260801](https://docs.stacresearch.com/N1-20260801) · <span class="lvl lvl-i">intermediate</span> · autumn 2026
+
+Two audited host-to-host latency tests using the X4 with Onload on RHEL 9.7. The Supermicro system (EPYC 9475F, 10GbE) averaged 1.03 µs with a P99 of 1.18 µs for 66-byte messages; the Jabil system (Xeon Gold 6558Q) averaged 1.59 µs with a P99 of 1.70 µs, and was the first STAC-N1 test at 100GbE and the first with forward error correction on. The link speeds differ, so do not read them as AMD versus Intel. Our [examples page](/examples/#stac-n1) has the full comparison and explains what the figures leave out.
+
+## Smart Data Cache Injection with the X4 (AMD) {#x4-sdci}
+
+**Source:** [AMD whitepaper (PDF)](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/white-papers/x4-sdci-whitepaper.pdf) · <span class="lvl lvl-a">advanced</span> · vendor content
+
+Normally a network card writes an arriving packet to main memory and the CPU then fetches it. Smart Data Cache Injection (SDCI) lets the card place the packet directly in the CPU's cache, saving that trip. In AMD's half-round-trip tests with 256-byte payloads, turning it on saved 46 ns with ef_vi, 32 ns with TCPDirect and 73 ns with Onload TCP. That is worth having when the whole path takes about 600 ns, but it needs both a supporting CPU and a supporting network card.
+
 ## Performance Tuning for Mellanox Adapters (NVIDIA) {#mellanox-tuning}
 
 **Source:** [enterprise-support.nvidia.com](https://enterprise-support.nvidia.com/s/article/performance-tuning-for-mellanox-adapters) · <span class="lvl lvl-a">advanced</span> · maintained, current through 2025

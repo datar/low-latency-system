@@ -17,7 +17,7 @@ nav: home
 
 **来源：** [docs.stacresearch.com](https://docs.stacresearch.com/) · 当前纪录：[AMD240422](https://docs.stacresearch.com/news/AMD240422) · <span class="lvl lvl-i">进阶</span> · 持续运营（STAC 于 2020 年被 ISG 收购）
 
-交易技术领域的行业审计基准权威：STAC-T0 测量 tick-to-trade 网络栈往返延迟（当前纪录 13.9 ns，Exegy/AMD，2024 年），STAC-N1 测量行情数据负载下的主机网络栈，STAC-TS 则覆盖面向 MiFID II 的时间戳/时钟同步合规工具。报告会披露完整的软硬件配置，因此即使你从不亲自跑这些基准，它们也是很有价值的调优参考。需免费注册；本站原先收录的 `stacresearch.com/SFC170206` 链接现已迁移至 `docs.stacresearch.com/SFC170206`。
+交易技术领域的行业审计基准权威：STAC-T0 测量 tick-to-trade 网络栈往返延迟（当前纪录 13.9 ns，Exegy/AMD，2024 年），STAC-N1 测量行情数据负载下的主机网络栈（[2026 年成绩](/zh/examples/#stac-n1)：平均 1.03 µs），STAC-TS 则覆盖面向 MiFID II 的时间戳/时钟同步合规工具。报告会披露完整的软硬件配置，因此即使你从不亲自跑这些基准，它们也是很有价值的调优参考。需免费注册；本站原先收录的 `stacresearch.com/SFC170206` 链接现已迁移至 `docs.stacresearch.com/SFC170206`。
 
 ## cns-sysjitter — 测量操作系统引入的抖动 {#sysjitter}
 

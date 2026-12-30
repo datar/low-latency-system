@@ -12,6 +12,12 @@ nav: home
 
 ---
 
+## AMD EPYC 9686F — High-Frequency EPYC 9006 {#epyc-9686f}
+
+**Source:** [phoronix.com review](https://www.phoronix.com/review/amd-epyc-9686f) · [AMD product page](https://www.amd.com/en/products/processors/server/epyc/9006-series/amd-epyc-9686f.html) · <span class="lvl lvl-i">intermediate</span> · November 2026
+
+The high-frequency part of AMD's 6th-generation EPYC 9006 "Venice" family (Zen 6), which became available on November 10, 2026. It has 96 cores, boosts to 5.3 GHz, and carries 384 MB of L3 cache, 16 memory channels and 96 lanes of PCIe 6.0 on the new SP7 socket. It is a large, hot chip — configurable from 400 to 600 W — so it suits consolidated hosts more than a minimal single-strategy box. Phoronix covers general Linux workloads, not trading: measure core-to-core and network latency yourself before moving from an EPYC 9005 F-series part.
+
 ## AMD EPYC 9005 BIOS & Workload Tuning Guide (Pub 58467) {#amd-9005-tuning}
 
 **Source:** [docs.amd.com](https://docs.amd.com/v/u/en-US/58467_amd-epyc-9005-tg-bios-and-workload) · <span class="lvl lvl-a">advanced</span> · rev 2.2, June 2026
